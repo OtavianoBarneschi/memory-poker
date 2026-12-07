@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hit, Stay — Jogo do Diabo</title>
+<meta name="description" content="Hit, Stay, o jogo da semifinal de Jogo do Diabo (The Devil's Plan) 3ª temporada. Some cartas até o limite sem estourar. Você contra 4 robôs.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🎲 <span>Hit, Stay</span></div>
+    <div class="subtitle">Semifinal de <em>Jogo do Diabo</em> — 3ª temporada</div>
+    <a class="back-link" href="../index.html">← Voltar ao início</a>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <main id="screen-setup" class="screen">
+    <section class="card panel">
+      <h1>Hit, Stay</h1>
+      <p>5 jogadores, 30 fichas cada. Um dado define o <strong>limite</strong> da rodada (5 a 12).
+      Some suas cartas até chegar <strong>o mais perto do limite sem estourar</strong>.
+      Quem ficar mais perto leva o pote. Zerou, está fora — o último em pé vence.</p>
+
+      <details class="howto-box">
+        <summary>📖 Como jogar</summary>
+        <ol class="howto">
+          <li><strong>Ante:</strong> todo mundo paga o ante da rodada (1, 1, 2, 2… até 8, depois +5 a cada 2 rodadas a partir da 17). O ante nunca passa do menor stack.</li>
+          <li><strong>Limite:</strong> um dado de 8 lados define o limite (5 a 12).</li>
+          <li><strong>Cartas:</strong> cada jogador recebe 3 cartas e mostra <strong>1 virada para cima</strong>; as outras 2 são privadas. O baralho tem 35 cartas: 7×1, 6×2, 5×3, 4×4, 3×5, 2×6, 1×7 e 7×<strong>−1</strong> (a carta −1 <em>diminui</em> seu total!).</li>
+          <li><strong>1ª aposta:</strong> na sua vez, passe (check), pague (call), aumente (raise) ou desista (fold). Nenhuma aposta passa do menor stack.</li>
+          <li><strong>Hit ou Stay:</strong> em turnos, peça mais uma carta virada para cima (HIT) ou fique com o que tem (STAY), até todos ficarem ou o baralho acabar.</li>
+          <li><strong>2ª aposta:</strong> igual à primeira.</li>
+          <li><strong>Showdown:</strong> revela tudo. Ganha quem chegar <strong>mais perto do limite sem estourar</strong>. Empate na soma: ganha quem tem <strong>mais cartas</strong>. Quem estourou fica por último.</li>
+          <li><strong>Eliminação:</strong> quem fica com 0 fichas está fora. O último jogador com fichas vence a partida.</li>
+        </ol>
+        <h3>Regras da casa (nesta versão)</h3>
+        <ul class="howto">
+          <li>Sem pote paralelo: quem fica sem fichas no ante continua na rodada, mas não aposta.</li>
+          <li>Empate em soma <em>e</em> em nº de cartas divide o pote.</li>
+          <li>Se todos estourarem, vence o menor estouro.</li>
+          <li>Estourado pode continuar pedindo carta — só um −1 salva.</li>
+          <li>Os robôs decidem pelas cartas visíveis, pelo limite e pela chance de estourar.</li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="card panel">
+      <h2>Configurar partida</h2>
+      <label class="field">
+        <span>Seu nome</span>
+        <input id="player-name" type="text" maxlength="20" value="Você" autocomplete="off">
+      </label>
+      <p class="hint">Você joga contra 4 robôs: Ana, Beto, Cleo e Davi. Todo mundo começa com 30 fichas.</p>
+      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar partida</button>
+    </section>
+  </main>
+
+  <!-- ============ GAME ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="card scoreboard">
+      <div class="sb-row">
+        <span id="round-label">Rodada 1</span>
+        <span id="ante-label">Ante: —</span>
+      </div>
+      <div class="sb-row big">
+        <span id="pot-label">Pote: 🪙 0</span>
+        <span id="die-label" class="die">🎲 —</span>
+      </div>
+      <div class="sb-row">
+        <span id="limit-label">Limite: —</span>
+        <span id="phase-label" class="phase">—</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">🤖 Robôs</h2>
+      <div id="opponents" class="opponents"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">🫵 Você</h2>
+      <div id="player-seat"></div>
+      <div id="actions" class="actions"></div>
+    </section>
+
+    <section id="result" class="card hidden"></section>
+
+    <section class="card">
+      <h2 class="section-title">📜 Histórico</h2>
+      <ul id="log" class="history"><li class="muted">O jogo começa quando você clicar em “Começar partida”.</li></ul>
+    </section>
+
+    <div class="actions">
+      <button id="btn-quit" class="btn btn-outline btn-small">↩ Sair para o menu</button>
+    </div>
+  </main>
+
+  <!-- ============ WIN ============ -->
+  <main id="screen-win" class="screen hidden">
+    <section class="card panel center">
+      <div class="big-emoji">🏆</div>
+      <h1><span id="win-name">—</span> venceu a partida!</h1>
+      <p class="hint">Último jogador com fichas em pé. Hit, Stay!</p>
+      <h2 class="section-title">Classificação final</h2>
+      <ol id="win-standings" class="leaderboard"></ol>
+      <div class="actions">
+        <button id="btn-play-again" class="btn btn-gold btn-big">↺ Jogar novamente</button>
+        <a class="btn btn-outline btn-big-link" href="../index.html">← Voltar ao início</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Jogo para fãs, sem vínculo com a Netflix. Hit, Stay — semifinal da 3ª temporada de Jogo do Diabo.
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

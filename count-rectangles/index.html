@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Conte os Retângulos — Jogo do Diabo</title>
+<meta name="description" content="Mini-jogo do Jogo do Diabo (The Devil's Plan) 3ª temporada, Dia 1: conte quantos retângulos do tabuleiro somam exatamente o valor-alvo antes do tempo acabar.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">▦ <span>Conte os Retângulos</span></div>
+    <div class="subtitle">Mini-jogo do <em>Jogo do Diabo</em> — 3ª temporada, Dia 1</div>
+  </header>
+
+  <!-- ============ INÍCIO ============ -->
+  <main id="screen-start" class="screen">
+    <section class="card panel">
+      <h1>Como jogar</h1>
+      <ol class="howto">
+        <li>Um <strong>tabuleiro de números</strong> aparece e um <strong>valor-alvo</strong> é dado.</li>
+        <li><strong>Conte quantos retângulos</strong> do tabuleiro somam <strong>exatamente</strong> o valor-alvo.</li>
+        <li>Um retângulo é <strong>qualquer sub-grade contígua</strong>: 1×1, 1×2, 2×2, 3×1… de qualquer tamanho, alinhada à grade. Retângulos em posições diferentes contam separadamente, mesmo que tenham os mesmos números.</li>
+        <li>Digite sua resposta e confirme <strong>antes do tempo acabar</strong>.</li>
+        <li>São <strong>5 rodadas</strong>, com tabuleiros cada vez maiores. Acerto vale <strong>100 pontos + bônus de velocidade</strong> (5 por segundo restante). Erro ou tempo esgotado vale 0.</li>
+      </ol>
+      <p class="hint">Exemplo: num tabuleiro 2×2 só com 1s e alvo 2, a resposta é 4 — os dois retângulos 1×2 horizontais e os dois 2×1 verticais.</p>
+    </section>
+
+    <section class="card panel">
+      <h2>Rodadas</h2>
+      <ul class="rounds-list">
+        <li><strong>Rodada 1</strong> — grade 3×3 · 60 s</li>
+        <li><strong>Rodada 2</strong> — grade 3×4 · 60 s</li>
+        <li><strong>Rodada 3</strong> — grade 4×4 · 75 s</li>
+        <li><strong>Rodada 4</strong> — grade 4×5 · 75 s</li>
+        <li><strong>Rodada 5</strong> — grade 5×5 · 90 s</li>
+      </ul>
+      <button type="button" id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
+    </section>
+
+    <a class="btn btn-outline btn-block" href="../index.html">← Voltar ao início</a>
+  </main>
+
+  <!-- ============ JOGO ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="hud card">
+      <div class="hud-row">
+        <span id="hud-round">Rodada 1 de 5</span>
+        <span id="hud-score">Pontos: 0</span>
+      </div>
+      <div class="timer-wrap">
+        <div id="timer-bar" class="timer-bar"></div>
+      </div>
+      <div class="hud-row">
+        <span id="hud-timer">⏱ 60 s</span>
+        <span id="hud-grid-size">Grade 3×3</span>
+      </div>
+    </section>
+
+    <section class="card panel target-panel">
+      <div class="target-label">Some exatamente</div>
+      <div id="target-value" class="target-value">?</div>
+    </section>
+
+    <section class="card panel">
+      <div id="grid" class="grid" role="grid" aria-label="Tabuleiro de números"></div>
+      <p id="feedback" class="feedback" aria-live="polite"></p>
+    </section>
+
+    <section class="card panel answer-panel">
+      <label class="field" for="answer">
+        <span>Quantos retângulos somam o alvo?</span>
+        <input id="answer" type="number" inputmode="numeric" min="0" placeholder="Digite o número" autocomplete="off">
+      </label>
+      <button type="button" id="btn-confirm" class="btn btn-gold btn-big">Confirmar resposta</button>
+      <button type="button" id="btn-next" class="btn btn-outline btn-big hidden">Próxima rodada →</button>
+    </section>
+  </main>
+
+  <!-- ============ FIM ============ -->
+  <main id="screen-end" class="screen hidden">
+    <section class="card panel end-panel">
+      <h1>Fim de jogo!</h1>
+      <div class="final-score-label">Pontuação total</div>
+      <div id="final-score" class="final-score">0</div>
+      <p id="final-message" class="hint"></p>
+      <table class="results">
+        <thead>
+          <tr><th>Rodada</th><th>Sua resposta</th><th>Correta</th><th>Pontos</th></tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+      </table>
+      <button type="button" id="btn-again" class="btn btn-gold btn-big">↻ Jogar novamente</button>
+      <a class="btn btn-outline btn-big btn-block" href="../index.html">← Voltar ao início</a>
+    </section>
+  </main>
+
+  <footer class="footer">Versão da casa, inspirada no mini-jogo do Dia 1 da 3ª temporada de <em>Jogo do Diabo</em>.</footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

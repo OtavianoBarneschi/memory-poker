@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Mystery Stock Market — O Mercado Misterioso</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <h1>🎰 Mystery Stock Market</h1>
+    <p class="subtitle">O mercado esconde 7 regras. Descubra, invista e fique rico em 24 rodadas.</p>
+  </div>
+  <nav class="top-actions">
+    <a class="btn btn-ghost" href="../index.html">← Voltar ao início</a>
+    <button class="btn btn-gold" id="howtoBtn" type="button">Como jogar</button>
+    <button class="btn btn-ghost" id="newGameBtn" type="button">Nova partida</button>
+  </nav>
+</header>
+
+<main>
+  <section class="hud" id="hud" aria-live="polite">
+    <div class="hud-item"><span class="hud-label">Rodada</span><strong id="hudRound">1 / 24</strong></div>
+    <div class="hud-item"><span class="hud-label">Caixa</span><strong id="hudCash">R$ 100.000</strong></div>
+    <div class="hud-item"><span class="hud-label">Patrimônio total</span><strong id="hudTotal">R$ 100.000</strong></div>
+    <div class="hud-item"><span class="hud-label">Pistas reveladas</span><strong id="hudHints">1 / 5</strong></div>
+  </section>
+
+  <section class="reveal-bar" id="revealBar">
+    <span>🔍 <strong>Revelação de regras:</strong> novas pistas nas rodadas 5, 10, 15 e a regra completa na rodada 20.</span>
+    <span id="revealNext">Próxima pista: rodada 5</span>
+  </section>
+
+  <section class="secret-box" id="secretBox">
+    <div>
+      <h2>🕵️ Segredo <span class="tag">1 vez por partida</span></h2>
+      <p>Esconda uma ação por <strong>2 rodadas</strong>: preço, volume e posição ficam ocultos — e você não poderá negociá-la nesse período. O preço continua se movendo por trás do véu.</p>
+    </div>
+    <div class="secret-controls">
+      <select id="secretSelect" aria-label="Ação para esconder"></select>
+      <button class="btn btn-secret" id="secretBtn" type="button">Usar Segredo</button>
+      <p class="secret-status" id="secretStatus">Segredo disponível.</p>
+    </div>
+  </section>
+
+  <section class="terminal">
+    <div class="terminal-head">
+      <h2>📈 Seu terminal</h2>
+      <button class="btn btn-end" id="endRoundBtn" type="button">Encerrar rodada →</button>
+    </div>
+    <p class="terminal-note">Compre e venda nesta rodada. Ao encerrar, os robôs negociam, os volumes mudam e os preços seguem as regras secretas.</p>
+    <div class="stocks-grid" id="stocksGrid"></div>
+  </section>
+
+  <div class="bottom-grid">
+    <section class="panel" id="portfolioPanel">
+      <h2>💼 Carteira</h2>
+      <div id="portfolio"></div>
+    </section>
+    <section class="panel" id="aiPanel">
+      <h2>🤖 Robôs do mercado</h2>
+      <p class="muted">Os robôs negociam todo fim de rodada e movem o volume. Leia os sinais.</p>
+      <ul class="ai-feed" id="aiFeed"></ul>
+    </section>
+  </div>
+</main>
+
+<!-- Como jogar -->
+<div class="modal hidden" id="howtoModal" role="dialog" aria-modal="true" aria-labelledby="howtoTitle">
+  <div class="modal-card">
+    <button class="modal-close" id="howtoClose" type="button" aria-label="Fechar">✕</button>
+    <h2 id="howtoTitle">Como jogar</h2>
+    <ol class="howto-list">
+      <li>Você começa com <strong>R$ 100.000</strong> e <strong>24 rodadas</strong>.</li>
+      <li>São <strong>7 ações</strong>, todas começando em <strong>R$ 10.000</strong> e nunca abaixo de <strong>R$ 100</strong>.</li>
+      <li>Em cada rodada, compre e venda no seu terminal. Depois clique em <strong>Encerrar rodada</strong>: os robôs negociam, o volume muda e cada ação se move pela sua <strong>regra secreta</strong>.</li>
+      <li>Cada ação tem uma regra própria e determinística (ex.: dobrar de tempos em tempos, seguir o volume, reagir a outra ação). Você só vê <strong>fragmentos</strong>: 1 pista no início, mais nas rodadas <strong>5, 10 e 15</strong>, e a regra completa na <strong>rodada 20</strong>.</li>
+      <li>Observe o <strong>volume</strong> e o <strong>histórico de preços</strong> de cada ação (toque no gráfico) para deduzir as regras antes dos outros.</li>
+      <li><strong>Segredo</strong> (1 vez por partida): esconda uma ação por 2 rodadas. Preço, volume e posição ficam ocultos e ela não pode ser negociada — use para proteger uma aposta ou despistar o mercado.</li>
+      <li>Após a rodada 24, vence quem tiver o maior patrimônio (<strong>caixa + ações</strong>). Patamares: <strong>R$ 1,5 mi</strong> (Bronze), <strong>R$ 3 mi</strong> (Ouro) e <strong>R$ 6 mi</strong> (Lenda).</li>
+    </ol>
+    <button class="btn btn-gold" id="howtoOk" type="button">Entendi, vamos jogar</button>
+  </div>
+</div>
+
+<!-- Fim de jogo -->
+<div class="modal hidden" id="endModal" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+  <div class="modal-card end-card">
+    <h2 id="endTitle">🏁 Fim de mercado</h2>
+    <p class="end-tier" id="endTier">—</p>
+    <p class="end-total" id="endTotal">—</p>
+    <p id="endStats">—</p>
+    <h3>Ranking final</h3>
+    <ol class="ranking" id="endRanking"></ol>
+    <h3>Patamares</h3>
+    <ul class="tiers">
+      <li>🥉 <strong>Bronze</strong> — R$ 1.500.000</li>
+      <li>🥇 <strong>Ouro</strong> — R$ 3.000.000</li>
+      <li>👑 <strong>Lenda do Mercado</strong> — R$ 6.000.000</li>
+      <li>💸 Abaixo de R$ 1,5 mi — derrota no mercado</li>
+    </ul>
+    <div class="end-actions">
+      <button class="btn btn-gold" id="playAgainBtn" type="button">Jogar novamente</button>
+      <a class="btn btn-ghost" href="../index.html">Voltar ao início</a>
+    </div>
+  </div>
+</div>
+
+<footer class="foot">
+  <p>Jogo solo contra o mercado simulado. Dinheiro virtual — nenhuma ação real é negociada aqui.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

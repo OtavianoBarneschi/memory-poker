@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wall Go — Jogos do Diabo</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="back" href="../index.html">← Voltar ao início</a>
+  <h1>🧱 Wall Go</h1>
+  <p class="sub">Cerque território com muros. Quem dominar mais quadrados vence.</p>
+</header>
+<main>
+  <section id="setup" class="panel">
+    <h2>Configurar partida</h2>
+    <label>Jogadores
+      <select id="numPlayers">
+        <option value="2" selected>2 jogadores</option>
+        <option value="3">3 jogadores</option>
+      </select>
+    </label>
+    <label>Modo
+      <select id="mode">
+        <option value="bot" selected>Contra o robô</option>
+        <option value="local">Local (mesmo aparelho)</option>
+      </select>
+    </label>
+    <label>Variante
+      <select id="variant">
+        <option value="classic" selected>Wall Go clássico</option>
+        <option value="ii">Wall Go II (peças quadradas e redondas)</option>
+      </select>
+    </label>
+    <button id="startBtn" class="btn">Começar</button>
+    <button id="howBtn" class="btn ghost">Como jogar</button>
+  </section>
+
+  <section id="howto" class="panel hidden">
+    <h2>Como jogar</h2>
+    <ul>
+      <li>Tabuleiro 7×7. <b>2 jogadores:</b> 4 peças cada — 2 já começam no tabuleiro e as outras 2 são colocadas na ordem vermelho, azul, azul, vermelho. <b>3 jogadores:</b> 2 peças cada, todas colocadas no início.</li>
+      <li>Na sua vez, escolha uma peça e mova <b>0 a 2 casas</b> na horizontal/vertical (pode virar uma esquina). Ficar parado só vale se a peça conseguir sair e voltar; peça totalmente imóvel não pode ficar e murar. Não pode atravessar muros nem outras peças.</li>
+      <li>Depois de mover, <b>construa um muro</b> em um dos 4 lados da casa onde a peça parou. Não dá para pular essa etapa.</li>
+      <li>Muros bloqueiam todo mundo. O jogo termina quando <b>todas as peças estão cercadas</b> em áreas de um só jogador. Cada área conta para quem tem peças dentro dela; quem somar <b>mais quadrados</b> vence.</li>
+      <li><b>3 jogadores:</b> cada um pode <b>quebrar um muro uma vez</b> por partida (muro ao lado de uma peça sua).</li>
+      <li><b>Wall Go II:</b> peças quadradas movem 1–2 casas em linha reta; peças redondas movem 1 casa e podem virar 1 (não podem seguir reto nem voltar). 2 jogadores: 2 quadradas + 2 redondas cada; 3 jogadores: 1 quadrada + 1 redonda cada. No Wall Go II não dá para ficar parado.</li>
+      <li><b>Regra da casa:</b> peças não podem passar por cima de outras peças nem parar na mesma casa. Se um jogador não tiver nenhuma jogada legal (peça cercada sem lado livre para muro), ele passa a vez; se todos passarem em sequência, o jogo encerra com o placar atual. Áreas vazias cercadas não contam para ninguém. Empate em quadrados = vitória compartilhada.</li>
+    </ul>
+    <button class="btn ghost" onclick="document.getElementById('howto').classList.add('hidden')">Fechar</button>
+  </section>
+
+  <section id="game" class="hidden">
+    <div id="status" class="status"></div>
+    <div id="score" class="score"></div>
+    <div id="board" class="board"></div>
+    <div id="actions" class="actions"></div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <section id="end" class="panel hidden">
+    <h2 id="endTitle">Fim de jogo</h2>
+    <p id="endText"></p>
+    <button class="btn" onclick="location.reload()">Jogar novamente</button>
+    <a class="btn ghost" href="../index.html">Voltar ao início</a>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Piggy Bank — O Cofrinho</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ TELA INICIAL ============ -->
+  <section id="screen-start" class="screen">
+    <div class="logo">🐷</div>
+    <h1>PIGGY BANK</h1>
+    <p class="subtitle">O Cofrinho — versão da casa · The Devil's Plan T3</p>
+    <p class="intro">Quatro jogadores, três cofrinhos e muitas moedas pretas e brancas.
+      Todo mundo vê as moedas entrarem — mas só quem lembra de verdade ganha pontos.
+      Responda certo, duvide na hora certa e não deixe ninguém duvidar de você.</p>
+    <div class="start-players">
+      <div class="player-chip you">🧑 Você</div>
+      <div class="player-chip">🤖 Bia</div>
+      <div class="player-chip">🤖 Caio</div>
+      <div class="player-chip">🤖 Léo</div>
+    </div>
+    <button id="btn-start" class="btn btn-gold big">▶ Começar o jogo</button>
+    <button id="btn-how-start" class="btn btn-ghost">📖 Como jogar</button>
+    <a href="../index.html" class="btn btn-ghost">← Voltar ao início</a>
+    <p class="fineprint">10 rodadas · Maior pontuação vence · Contra robôs</p>
+  </section>
+
+  <!-- ============ TELA DO JOGO ============ -->
+  <section id="screen-game" class="screen hidden">
+    <header class="topbar">
+      <div class="round-badge">Rodada <span id="round-now">1</span>/10</div>
+      <div class="phase-badge" id="phase-label">Adicionando moedas…</div>
+      <button id="btn-how-game" class="btn btn-mini">?</button>
+    </header>
+
+    <div id="scoreboard" class="scoreboard"></div>
+
+    <div id="jars" class="jars"></div>
+
+    <div id="feed" class="feed" aria-live="polite"></div>
+
+    <div id="action-area" class="action-area"></div>
+
+    <details class="history" open>
+      <summary>📜 Histórico de passes <span id="history-count"></span></summary>
+      <div class="history-filters">
+        <button data-jar="all" class="chip active">Todos</button>
+        <button data-jar="A" class="chip">Cofre A</button>
+        <button data-jar="B" class="chip">Cofre B</button>
+        <button data-jar="C" class="chip">Cofre C</button>
+      </div>
+      <ol id="history-list" class="history-list"></ol>
+    </details>
+  </section>
+
+  <!-- ============ TELA FINAL ============ -->
+  <section id="screen-end" class="screen hidden">
+    <div class="logo">🏆</div>
+    <h1 id="end-title">Fim de jogo!</h1>
+    <p id="end-subtitle" class="subtitle"></p>
+    <ol id="ranking" class="ranking"></ol>
+    <div id="end-stats" class="end-stats"></div>
+    <button id="btn-again" class="btn btn-gold big">↻ Jogar novamente</button>
+    <a href="../index.html" class="btn btn-ghost">← Voltar ao início</a>
+  </section>
+
+  <!-- ============ COMO JOGAR ============ -->
+  <div id="modal-how" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="how-title">
+    <div class="modal-card">
+      <h2 id="how-title">📖 Como jogar — Piggy Bank</h2>
+      <div class="how-body">
+        <h3>🎯 Objetivo</h3>
+        <p>Depois de <strong>10 rodadas</strong>, quem tiver <strong>mais pontos</strong> vence.</p>
+
+        <h3>🐷 Os cofrinhos</h3>
+        <p>Há <strong>3 cofrinhos (A, B e C)</strong>, todos começando vazios. A cada rodada, cada um dos
+          <strong>4 jogadores</strong> coloca <strong>1 moeda</strong> — <span class="coin black">●</span> preta ou
+          <span class="coin white">●</span> branca — em um cofrinho à sua escolha e passa o cofrinho adiante.
+          <strong>Todo mundo vê a moeda entrar</strong>: a cor aparece no feed e no histórico.</p>
+
+        <h3>🧠 A memória é a habilidade</h3>
+        <p>A quantidade de moedas em cada cofrinho fica <strong>escondida</strong> — os cofrinhos só mostram
+          <strong>?</strong> até a revelação. Para responder certo, você precisa lembrar (ou contar no
+          <strong>histórico de passes</strong>) quantas moedas pretas e brancas entraram em cada cofrinho.
+          Os robôs também lembram — mas a memória deles <strong>falha às vezes</strong>.</p>
+
+        <h3>❓ A pergunta</h3>
+        <p>Depois das 4 moedas da rodada, um jogador é sorteado e perguntado, por exemplo:
+          <em>“Quantas moedas <strong>pretas</strong> há no <strong>Cofre B</strong>?”</em> Ele responde um número.
+          Quando um robô responde, <strong>você pode duvidar ou acreditar</strong>.</p>
+
+        <h3>🤨 A dúvida</h3>
+        <p>Depois da resposta, os outros jogadores podem <strong>duvidar</strong>. Aí o cofrinho é aberto e a verdade aparece.</p>
+
+        <h3>⭐ Pontuação (regra da casa)</h3>
+        <table class="score-table">
+          <tr><td>Resposta <strong>certa</strong>, sem dúvida</td><td class="pts good">+2</td></tr>
+          <tr><td>Resposta <strong>certa</strong> e alguém duvidou</td><td class="pts good">+3 para você · −2 para quem duvidou</td></tr>
+          <tr><td>Resposta <strong>errada</strong> e alguém duvidou</td><td class="pts bad">−3 para você · +1 para quem duvidou</td></tr>
+          <tr><td>Resposta <strong>errada</strong>, sem dúvida ⚠️</td><td class="pts bad">−1 (regra da casa)</td></tr>
+        </table>
+        <p class="house-note">⚠️ <strong>Regra da casa:</strong> errar sem ninguém duvidar ainda custa <strong>−1 ponto</strong>.
+          No jogo original do programa, o erro só era punido quando havia dúvida — aqui, mentir (ou errar)
+          impune não existe: a verdade sempre cobra um pouco.</p>
+
+        <h3>🤖 Os robôs</h3>
+        <p>Bia, Caio e Léo lembram das moedas com <strong>memória imperfeita</strong>: às vezes trocam a cor de uma
+          moeda na cabeça ou esquecem uma. Por isso eles <strong>erram respostas</strong> e <strong>duvidam errado</strong>
+          de vez em quando — fique de olho.</p>
+      </div>
+      <button id="btn-close-how" class="btn btn-gold big">Entendi, vamos jogar</button>
+    </div>
+  </div>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>

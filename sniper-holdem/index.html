@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sniper Hold'em — Jogo do Diabo 2ª temporada</title>
+<meta name="description" content="Sniper Hold'em, o jogo da prisão da 2ª temporada de Jogo do Diabo (The Devil's Plan). 40 cartas de 1 a 10, apostas fixas e o snipe que derruba a melhor mão.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🎯 <span>Sniper Hold'em</span></div>
+    <div class="subtitle">Jogo do Diabo — 2ª temporada • o jogo da prisão</div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <main id="screen-setup" class="screen">
+    <section class="card panel">
+      <h1>Como jogar</h1>
+      <ol class="howto">
+        <li><strong>40 cartas</strong> numeradas de 1 a 10 (4 cópias de cada, sem naipe). Cada jogador começa com <strong>60 fichas</strong>.</li>
+        <li>Toda rodada tem <strong>ante de 1 ficha</strong> e cada jogador recebe <strong>2 cartas privadas</strong>.</li>
+        <li>Revelam-se <strong>2 cartas compartilhadas</strong> e aposta-se <strong>1 ficha</strong>. Depois, mais <strong>2 compartilhadas</strong> e aposta-se <strong>2 fichas</strong>.</li>
+        <li>Não existe <em>check</em>: ou você <strong>paga</strong> a aposta da rodada ou <strong>desiste</strong>.</li>
+        <li>Antes do showdown, cada jogador pode <strong>snipar uma mão</strong>: adivinhar o tipo e o número principal da mão de alguém (ex.: straight até 8). Acertou? Aquela mão cai para <strong>último lugar</strong>.</li>
+        <li>A melhor mão <strong>não snipada</strong> leva o pote. Com <strong>75 fichas</strong>, você paga e fica <strong>SAFE</strong>. Quem sobrar por último é <strong>eliminado</strong>.</li>
+      </ol>
+      <p class="hint">Mãos (da maior para a menor): quadra &gt; full house &gt; straight &gt; trinca &gt; dois pares &gt; par &gt; carta alta. Vale a melhor mão de 5 cartas entre as suas 2 privadas + 4 compartilhadas. Não há flush.</p>
+      <button type="button" id="btn-howto-setup" class="btn btn-outline btn-small">📖 Regras completas</button>
+    </section>
+
+    <section class="card panel">
+      <h2>Configurar partida</h2>
+      <label class="field">
+        <span>Seu nome</span>
+        <input id="name-you" type="text" maxlength="20" value="Você" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Jogadores na mesa</span>
+        <select id="player-count">
+          <option value="2">2 jogadores (você + 1 robô)</option>
+          <option value="3">3 jogadores (você + 2 robôs)</option>
+          <option value="4">4 jogadores (você + 3 robôs)</option>
+          <option value="5" selected>5 jogadores (você + 4 robôs)</option>
+        </select>
+      </label>
+      <p class="hint">Os lugares vazios são preenchidos por robôs. Os robôs apostam conforme a força da mão e snipam quando uma mão parece provável na mesa.</p>
+      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar a partida</button>
+      <a class="btn btn-outline btn-big back-link" href="../index.html">← Voltar ao início</a>
+    </section>
+  </main>
+
+  <!-- ============ GAME ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="game-top card">
+      <div class="game-top-row">
+        <div><div class="label">Rodada</div><div id="round-label" class="big">1</div></div>
+        <div><div class="label">Pote</div><div id="pot-label" class="big gold">0 🪙</div></div>
+        <div><div class="label">Fase</div><div id="phase-label" class="phase">—</div></div>
+      </div>
+      <div class="game-top-actions">
+        <button type="button" id="btn-howto-game" class="btn btn-outline btn-small">📖 Como jogar</button>
+        <a class="btn btn-outline btn-small" href="../index.html">← Voltar ao início</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Mesa</h2>
+      <div id="players" class="players"></div>
+      <div class="table">
+        <div class="label">Cartas compartilhadas</div>
+        <div id="shared" class="cards-row"></div>
+        <div id="shared-hint" class="hint center">—</div>
+      </div>
+    </section>
+
+    <section class="card" id="my-hand-card">
+      <h2 class="section-title">Suas cartas</h2>
+      <div id="my-cards" class="cards-row"></div>
+      <p id="my-hand-label" class="hand-label">—</p>
+    </section>
+
+    <section class="card" id="action-card">
+      <h2 class="section-title" id="action-title">Sua vez</h2>
+      <div id="action-area"></div>
+    </section>
+
+    <section class="card hidden" id="showdown-card">
+      <h2 class="section-title">Showdown</h2>
+      <div id="showdown-result"></div>
+      <div class="actions">
+        <button id="btn-next-round" class="btn btn-gold btn-big">➜ Próxima rodada</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Histórico</h2>
+      <ul id="log" class="history"><li class="hint">A partida ainda não começou.</li></ul>
+    </section>
+  </main>
+
+  <!-- ============ END ============ -->
+  <main id="screen-end" class="screen hidden">
+    <section class="card panel center">
+      <div id="end-emoji" class="big-emoji">🏆</div>
+      <h1 id="end-title">Você venceu!</h1>
+      <p id="end-reason" class="hint">—</p>
+      <div id="end-standings"></div>
+      <div class="actions">
+        <button id="btn-again" class="btn btn-gold btn-big">↺ Jogar novamente</button>
+        <a class="btn btn-outline btn-big back-link" href="../index.html">← Voltar ao início</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ COMO JOGAR (painel) ============ -->
+  <div id="howto-overlay" class="overlay hidden">
+    <section class="card panel howto-panel">
+      <h1>🎯 Sniper Hold'em — regras</h1>
+      <p>Baseado no jogo da prisão da 2ª temporada de <em>Jogo do Diabo (The Devil's Plan)</em>.</p>
+      <h2>Cartas e fichas</h2>
+      <ul>
+        <li>Baralho de <strong>40 cartas</strong>: números de 1 a 10, 4 cópias de cada, sem naipe.</li>
+        <li>Cada jogador começa com <strong>60 fichas</strong>. O ante de cada rodada é <strong>1 ficha</strong>.</li>
+        <li>Cada jogador recebe <strong>2 cartas privadas</strong>. São reveladas <strong>4 cartas compartilhadas</strong> (2 + 2).</li>
+      </ul>
+      <h2>Apostas</h2>
+      <ul>
+        <li>Após as 2 primeiras compartilhadas: aposta de <strong>1 ficha</strong>.</li>
+        <li>Após as 2 últimas compartilhadas: aposta de <strong>2 fichas</strong>.</li>
+        <li><strong>Não há check:</strong> na sua vez, pague a aposta da rodada ou desista da mão.</li>
+        <li>Regra da casa: ninguém põe mais do que o menor stack da rodada — se o menor stack é 1 ficha na rodada de 2, a aposta de todos cai para 1. Quem fica com 0 ficha após o ante está <em>all-in</em> e segue na mão sem pagar.</li>
+        <li>Regra da casa: aposta fixa por rodada, sem aumento. Todo mundo paga o mesmo valor ou desiste.</li>
+      </ul>
+      <h2>Mãos (melhor 5 de 6 cartas)</h2>
+      <ol>
+        <li><strong>Quadra</strong> — 4 cartas iguais.</li>
+        <li><strong>Full house</strong> — trinca + par.</li>
+        <li><strong>Straight</strong> — 5 números em sequência (1 é só o menor, não fecha volta com 10).</li>
+        <li><strong>Trinca</strong> — 3 cartas iguais.</li>
+        <li><strong>Dois pares</strong> — 2 pares.</li>
+        <li><strong>Par</strong> — 1 par.</li>
+        <li><strong>Carta alta</strong> — nenhuma combinação.</li>
+      </ol>
+      <p class="hint">Não há flush (não há naipes). Empate: comparam-se os números da mão; persistindo, vence a maior carta privada (depois a segunda).</p>
+      <h2>O snipe 🎯</h2>
+      <ul>
+        <li>Antes do showdown, cada jogador na mão pode snipar <strong>uma</strong> mão de um adversário, dizendo o <strong>tipo + número principal</strong> (ex.: <em>straight até 8</em>, <em>full house de 7</em> — vale a trinca).</li>
+        <li>Número principal: quadra/trinca = o número repetido; full house = a trinca; straight = a maior carta da sequência; dois pares = o par maior; par = o par; carta alta = a maior carta.</li>
+        <li>Se o snipe estiver <strong>certo</strong>, aquela mão cai para <strong>último lugar</strong>, não importa o quão forte seja. Se estiver errado, nada acontece.</li>
+        <li>Se <strong>todas</strong> as mãos forem snipadas corretamente, o pote é <strong>dividido</strong> entre todos.</li>
+        <li>Não dá para snipar a própria mão. O snipe é anunciado para a mesa.</li>
+      </ul>
+      <h2>SAFE e eliminação</h2>
+      <ul>
+        <li>Quem chega a <strong>75 fichas</strong> paga 75 e fica <strong>SAFE</strong>: sai da partida em segurança.</li>
+        <li>Quem fica com <strong>0 ficha</strong> é <strong>eliminado</strong>.</li>
+        <li>Regra da casa (contra robôs): você vence ao ficar SAFE ou ao zerar <strong>todos</strong> os robôs. Se todos os robôs ficarem SAFE antes de você, você é o último que sobrou — e está eliminado. Se você zerar, está eliminado.</li>
+      </ul>
+      <button type="button" id="btn-howto-close" class="btn btn-gold btn-big">Entendi — voltar ao jogo</button>
+    </section>
+  </div>
+
+  <footer class="footer">
+    Jogo para fãs, sem vínculo com a Netflix. Sniper Hold'em é o jogo da prisão da 2ª temporada de Jogo do Diabo.
+  </footer>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

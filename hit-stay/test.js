@@ -1,0 +1,97 @@
+'use strict';
+/* Testes do Hit, Stay — rode com: node test.js */
+var H = require('./app.js');
+var fails = 0;
+function check(name, cond, extra) {
+  if (cond) console.log('PASS  ' + name);
+  else { fails++; console.log('FAIL  ' + name + (extra !== undefined ? ' — ' + extra : '')); }
+}
+function hand(vals) { return vals.map(function (v) { return { value: v, up: true }; }); }
+function mkPlayer(name, vals) {
+  return { name: name, hand: hand(vals), out: false, folded: false, chips: 30 };
+}
+
+/* --- Baralho --- */
+var deck = H.buildDeck();
+check('baralho tem 35 cartas', deck.length === 35, 'len=' + deck.length);
+var counts = H.deckCounts(deck);
+var expected = { '1': 7, '2': 6, '3': 5, '4': 4, '5': 3, '6': 2, '7': 1, '-1': 7 };
+var okCounts = Object.keys(expected).every(function (k) { return counts[k] === expected[k]; });
+check('composição do baralho 7x1,6x2,5x3,4x4,3x5,2x6,1x7,7x-1',
+  okCounts, JSON.stringify(counts));
+check('soma do baralho = 77', deck.reduce(function (s, v) { return s + v; }, 0) === 77);
+
+/* --- Ante --- */
+var anteTable = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 13, 13, 18, 18, 23, 23];
+var okAnte = anteTable.every(function (a, i) { return H.anteForRound(i + 1) === a; });
+check('ante por rodada 1..22 (1,1,2,2..8,8,13,13,18,18,23,23)', okAnte);
+check('ante rodada 30 = 43', H.anteForRound(30) === 43, 'got ' + H.anteForRound(30));
+
+/* --- Dado / limite --- */
+var limits = {};
+for (var i = 0; i < 2000; i++) limits[H.rollLimit()] = true;
+var limKeys = Object.keys(limits).map(Number).sort(function (a, b) { return a - b; });
+check('limite do dado sempre entre 5 e 12',
+  limKeys[0] === 5 && limKeys[limKeys.length - 1] === 12, JSON.stringify(limKeys));
+
+/* --- Showdown --- */
+var L = 10;
+check('mais perto do limite vence',
+  H.compareHands(hand([5, 4]), hand([5, 3]), L) < 0);
+check('estourado perde para qualquer mão válida',
+  H.compareHands(hand([7, 5]), hand([1, 1]), L) > 0);
+check('empate na soma: mais cartas vence',
+  H.compareHands(hand([4, 3, 3]), hand([5, 5]), L) < 0);
+check('empate em soma e cartas = empate',
+  H.compareHands(hand([5, 5]), hand([6, 4]), L) === 0);
+check('-1 pode salvar: 7+5-1=11 perde de 10? não, 11 > 10 estoura; 7+4-1=10 vence',
+  H.compareHands(hand([7, 4, -1]), hand([5, 4]), L) < 0);
+check('todos estouraram: menor estouro vence',
+  H.compareHands(hand([7, 6]), hand([7, 7]), L) < 0);
+var winners = H.determineWinners(
+  [mkPlayer('A', [5, 4]), mkPlayer('B', [5, 3]), mkPlayer('C', [7, 5])], L);
+check('determineWinners devolve só o melhor',
+  winners.length === 1 && winners[0].name === 'A', JSON.stringify(winners.map(function (w) { return w.name; })));
+var tied = H.determineWinners(
+  [mkPlayer('A', [5, 5]), mkPlayer('B', [6, 4]), mkPlayer('C', [1, 1])], L);
+check('empate exato divide: 2 vencedores',
+  tied.length === 2, JSON.stringify(tied.map(function (w) { return w.name; })));
+var folded = mkPlayer('D', [5, 5]); folded.folded = true;
+var w2 = H.determineWinners([mkPlayer('A', [1, 1]), folded], L);
+check('desistente não vence o showdown',
+  w2.length === 1 && w2[0].name === 'A');
+
+/* --- Rodada: distribuição e pote --- */
+var st = H.newMatch('Você');
+H.startRound(st);
+var dealt = st.players.reduce(function (n, p) { return n + p.hand.length; }, 0);
+check('5 jogadores recebem 3 cartas cada', dealt === 15, 'dealt=' + dealt);
+check('baralho restante = 20 após distribuir', st.deck.length === 20);
+check('cada jogador mostra 1 carta virada',
+  st.players.every(function (p) { return p.hand.filter(function (c) { return c.up; }).length === 1; }));
+check('ante da rodada 1 = 1 e pote inicial = 5', st.ante === 1 && st.pot === 5, 'ante=' + st.ante + ' pot=' + st.pot);
+check('limite entre 5 e 12', st.limit >= 5 && st.limit <= 12, 'limit=' + st.limit);
+check('fichas conservadas no início (5x29 + pote 5 = 150)',
+  st.players.reduce(function (s, p) { return s + p.chips; }, 0) + st.pot === 150);
+
+/* --- Simulação de partidas completas vs bots --- */
+var simWins = {};
+var totalRounds = 0;
+var simOk = true;
+for (var m = 0; m < 20; m++) {
+  var sim = H.simulateMatch();
+  totalRounds += sim.rounds;
+  if (!sim.matchOver || !sim.winner || sim.winnerChips !== 150) {
+    simOk = false;
+    console.log('  sim #' + m + ' inválida: ' + JSON.stringify(sim));
+  }
+  simWins[sim.winner] = (simWins[sim.winner] || 0) + 1;
+  var chipsSum = sim.players.reduce(function (s, p) { return s + p.chips; }, 0);
+  if (chipsSum !== 150) { simOk = false; console.log('  sim #' + m + ' fichas somam ' + chipsSum); }
+}
+check('20 partidas simuladas terminam com 1 vencedor e 150 fichas', simOk);
+console.log('  vitórias por jogador em 20 simulações: ' + JSON.stringify(simWins));
+console.log('  média de rodadas por partida: ' + (totalRounds / 20).toFixed(1));
+
+console.log(fails === 0 ? '\nTODOS OS TESTES PASSARAM' : '\n' + fails + ' TESTE(S) FALHOU(ARAM)');
+process.exit(fails === 0 ? 0 : 1);

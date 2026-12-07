@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Heavy 13 — Jogo do Diabo</title>
+<meta name="description" content="Heavy 13, o jogo das pedras da 3ª temporada de Jogo do Diabo (The Devil's Plan). Coloque pedras nos suportes sem estourar 13.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🪨 <span>Heavy 13</span></div>
+    <div class="subtitle">Inspirado em <em>Jogo do Diabo</em> — 3ª temporada</div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <main id="screen-setup" class="screen">
+    <section class="card panel">
+      <h1>Heavy 13 — o jogo das pedras</h1>
+      <p class="hint">Todo mundo joga uma pedra em segredo ao mesmo tempo. Quem estourar um suporte leva as pedras dele como penalidade. Menos penalidade vence.</p>
+      <details class="howto" open>
+        <summary><strong>Como jogar</strong></summary>
+        <ol>
+          <li><strong>Você recebe 7 pedras</strong> (0 a 6, uma de cada) e <strong>7 fichas</strong>: 2 vermelhas, 2 verdes, 2 azuis e 1 arco-íris.</li>
+          <li><strong>Cada rodada, todos jogam em segredo</strong> uma pedra + uma ficha ao mesmo tempo. A ficha escolhe o suporte (vermelho, verde ou azul); a pedra é o peso.</li>
+          <li><strong>Ordem de colocação:</strong> quem jogou arco-íris coloca primeiro (e escolhe o suporte na hora); depois, do número maior para o menor. Empate: no sentido horário a partir do jogador inicial.</li>
+          <li><strong>Passar:</strong> uma vez por rodada, na sua vez de colocar, você pode passar para colocar depois. Quem passa coloca depois de todos — e quem passou primeiro coloca por último.</li>
+          <li><strong>Estouro:</strong> quem fizer um suporte chegar a <strong>13 ou mais</strong> leva de penalidade a soma das pedras que já estavam nele. A pedra dele fica sozinha no suporte.</li>
+          <li><strong>Depois de 7 rodadas</strong>, todo mundo recebe pedras e fichas novas. Os suportes <strong>continuam</strong> como estavam.</li>
+          <li><strong>Depois de 14 rodadas, vence quem tiver menos penalidade.</strong></li>
+        </ol>
+        <p class="hint"><strong>Regras da casa:</strong> se dois ou mais jogarem arco-íris na mesma rodada, eles colocam primeiro, do número maior para o menor (empate no sentido horário). O jogador inicial gira a cada rodada. Empate na penalidade final: vence quem estourou menos vezes; se persistir, é vitória conjunta.</p>
+      </details>
+    </section>
+
+    <section class="card panel">
+      <h2>Configurar partida</h2>
+      <label class="field">
+        <span>Seu nome</span>
+        <input id="name-human" type="text" maxlength="20" value="Você" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Jogadores (você + robôs)</span>
+        <select id="player-count">
+          <option value="4">4 jogadores</option>
+          <option value="5">5 jogadores</option>
+          <option value="6">6 jogadores</option>
+          <option value="7" selected>7 jogadores (padrão)</option>
+        </select>
+      </label>
+      <p class="hint">Você joga contra robôs. Os robôs escolhem pedra e ficha tentando não estourar os suportes — e passam a vez quando colocar agora seria estourar.</p>
+      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar a partida</button>
+      <a class="btn btn-outline btn-big link-btn" href="../index.html">← Voltar ao início</a>
+    </section>
+  </main>
+
+  <!-- ============ GAME ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="card scoreboard">
+      <div class="round-info">
+        <div id="round-label">Rodada 1 de 14</div>
+        <div id="half-label" class="phase">1ª metade • rodadas 1–7</div>
+        <div id="start-label" class="hint">Início: —</div>
+      </div>
+      <div id="phase-label" class="phase">Escolha sua pedra e sua ficha</div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Suportes</h2>
+      <div id="stands" class="stands"></div>
+      <p class="hint center">Quem fizer um suporte chegar a 13+ leva as pedras que já estavam nele.</p>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Jogadores — penalidades</h2>
+      <ul id="players-list" class="players"></ul>
+    </section>
+
+    <section class="card" id="order-card">
+      <h2 class="section-title">Ordem de colocação</h2>
+      <ol id="order-list" class="order"><li class="hint">Escolha sua pedra e sua ficha para revelar a ordem.</li></ol>
+    </section>
+
+    <section class="card" id="hand-card">
+      <h2 class="section-title">Sua mão</h2>
+      <p class="hint">Toque em uma pedra e em uma ficha, depois confirme. Todos jogam ao mesmo tempo, em segredo.</p>
+      <div id="hand-cards" class="hand-cards"></div>
+      <div id="hand-chips" class="hand-chips"></div>
+      <button id="btn-confirm" class="btn btn-gold btn-big" disabled>Confirmar pedra + ficha</button>
+    </section>
+
+    <section class="card hidden" id="place-card">
+      <h2 class="section-title">Colocação</h2>
+      <div id="place-info" class="place-info">—</div>
+      <div id="place-actions" class="actions"></div>
+    </section>
+
+    <section class="card hidden" id="summary-card">
+      <h2 class="section-title" id="summary-title">Fim da rodada</h2>
+      <ul id="summary-list" class="history"></ul>
+      <div class="actions">
+        <button id="btn-next-round" class="btn btn-gold btn-big">➜ Próxima rodada</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="end-card">
+      <h2 class="section-title">🏆 Fim da partida</h2>
+      <div id="winner-banner" class="winner">—</div>
+      <ol id="ranking-list" class="leaderboard"></ol>
+      <div class="actions">
+        <button id="btn-again" class="btn btn-gold btn-big">↺ Jogar novamente</button>
+        <a class="btn btn-outline btn-big link-btn" href="../index.html">← Voltar ao início</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Histórico</h2>
+      <ul id="history" class="history"><li class="hint">Nenhuma rodada concluída ainda.</li></ul>
+      <div class="actions">
+        <button id="btn-quit" class="btn btn-outline btn-small">Sair para o menu</button>
+      </div>
+    </section>
+
+    <details class="card howto-small">
+      <summary><strong>Como jogar</strong> (regras rápidas)</summary>
+      <p>Arco-íris coloca primeiro e escolhe o suporte. Depois, do número maior para o menor; empate no sentido horário a partir do jogador inicial. Uma vez por rodada você pode passar para colocar depois (quem passou primeiro coloca por último). Suporte com 13+ estoura: quem colocou leva de penalidade as pedras que já estavam nele. 14 rodadas, menos penalidade vence. Mão nova na rodada 8.</p>
+    </details>
+  </main>
+
+  <footer class="footer">
+    Jogo para fãs, sem vínculo com a Netflix. Heavy 13 é um jogo da 3ª temporada de Jogo do Diabo (The Devil's Plan).
+  </footer>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>

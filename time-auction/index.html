@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Leilão de Tempo — Jogo do Diabo</title>
+<meta name="description" content="Leilão de Tempo, o jogo da prisão de Jogo do Diabo (The Devil's Plan) 2ª temporada. Aposte seu tempo, leve a pedra.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <a class="back" href="../index.html">← Voltar ao início</a>
+    <div class="logo">⏳ <span>Leilão de Tempo</span></div>
+    <div class="subtitle">Inspirado em <em>Jogo do Diabo</em> — 2ª temporada • o jogo da prisão</div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <main id="screen-setup" class="screen">
+    <section class="card panel">
+      <h1>Como jogar</h1>
+      <ol class="howto">
+        <li>Cada jogador começa com o <strong>mesmo tempo</strong> (2:00 ou 5:00).</li>
+        <li>São <strong>9 ou 13 leilões</strong>. Cada um vale uma pedra: <strong>1 ponto</strong>, toda 3ª pedra vale <strong>2</strong> e a última vale <strong>3</strong>.</li>
+        <li>Cada leilão começa com <strong>5 s de contagem</strong>: segure o botão para entrar. Solte durante a contagem para ficar de fora <strong>sem gastar nada</strong>.</li>
+        <li>Depois, <strong>segure o botão</strong>: seu tempo corre enquanto você segura. O quadro mostra só o tempo do leilão — <strong>nunca quem está segurando</strong>.</li>
+        <li>Quem segurar <strong>por último</strong> leva a pedra. Quem soltar <strong>perde o tempo que segurou</strong>.</li>
+        <li>Se os dois últimos soltarem com <strong>0,1 s de diferença</strong>, o leilão é <strong>anulado</strong>.</li>
+        <li>Se o seu tempo <strong>zerar</strong>, seu botão é empurrado para fora.</li>
+        <li><strong>Regra da casa:</strong> com 2 ou mais apostando, quem soltar <strong>primeiro</strong> leva uma pedra <strong>−1</strong>. Empate no primeiro a soltar: ninguém leva.</li>
+        <li>No fim, vence o <strong>maior placar</strong> (pontos − pedras −1). Empate: vence quem tem <strong>mais tempo restante</strong>.</li>
+      </ol>
+    </section>
+
+    <section class="card panel">
+      <h2>Configurar partida</h2>
+
+      <label class="field">
+        <span>Modo de jogo</span>
+        <select id="mode">
+          <option value="bot">🤖 Contra robôs (você + robôs)</option>
+          <option value="local">👥 Local no mesmo aparelho (2 a 6 jogadores)</option>
+        </select>
+      </label>
+
+      <div class="field">
+        <span>Ritmo da partida</span>
+        <div class="presets" role="radiogroup" aria-label="Ritmo da partida">
+          <label class="preset">
+            <input type="radio" name="preset" value="quick">
+            <span class="preset-body"><strong>⚡ Rápido</strong><span>2:00 por jogador • 9 leilões</span></span>
+          </label>
+          <label class="preset">
+            <input type="radio" name="preset" value="standard" checked>
+            <span class="preset-body"><strong>🎰 Padrão</strong><span>5:00 por jogador • 13 leilões</span></span>
+          </label>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Jogadores</span>
+        <select id="player-count">
+          <option value="2" selected>2 jogadores</option>
+          <option value="3">3 jogadores</option>
+          <option value="4">4 jogadores</option>
+          <option value="5">5 jogadores</option>
+          <option value="6">6 jogadores</option>
+        </select>
+      </label>
+
+      <div id="names" class="names"></div>
+
+      <div class="field">
+        <span>Pedras da partida (valores à mostra)</span>
+        <div id="stone-preview" class="stones" aria-label="Valores das pedras"></div>
+        <p class="hint">Toda 3ª pedra vale 2 pontos. A última pedra vale 3 pontos.</p>
+      </div>
+
+      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
+    </section>
+  </main>
+
+  <!-- ============ GAME ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="card scoreboard">
+      <div class="score-head">
+        <span id="auction-label">Leilão 1 de 13</span>
+        <button id="btn-howto" type="button" class="btn btn-outline btn-small">Como jogar</button>
+      </div>
+      <div id="score-rows"></div>
+      <p id="time-note" class="hint">Os tempos restantes aparecem entre os leilões. Durante o leilão, só o tempo da disputa é mostrado.</p>
+    </section>
+
+    <section class="card auction-card">
+      <div id="stone-now" class="stone-now">💎 Pedra vale <strong>1 ponto</strong></div>
+      <div id="big-timer" class="big-timer">5</div>
+      <div id="phase-text" class="phase">Segure o botão para entrar no leilão.</div>
+      <div id="stones-strip" class="stones" aria-label="Pedras da partida"></div>
+    </section>
+
+    <section id="hold-area" class="hold-area"></section>
+
+    <div id="between-panel" class="card between hidden">
+      <h2 id="result-title" class="result-title">—</h2>
+      <p id="result-text" class="result-text">—</p>
+      <button id="btn-next" type="button" class="btn btn-gold btn-big">➜ Próximo leilão</button>
+    </div>
+
+    <div class="actions">
+      <button id="btn-quit" type="button" class="btn btn-outline btn-small">Sair para o menu</button>
+    </div>
+
+    <section class="card">
+      <h2 class="section-title">Histórico de leilões</h2>
+      <ul id="history" class="history"><li class="hint">Nenhum leilão concluído ainda.</li></ul>
+    </section>
+  </main>
+
+  <!-- ============ WIN ============ -->
+  <main id="screen-win" class="screen hidden">
+    <section class="card panel center">
+      <div class="big-emoji">🏆</div>
+      <h1 id="win-title">Fim de jogo!</h1>
+      <p id="win-subtitle" class="hint">—</p>
+      <ol id="ranking" class="ranking"></ol>
+      <div class="actions-col">
+        <button id="btn-again" type="button" class="btn btn-gold btn-big">↺ Jogar novamente</button>
+        <a class="btn btn-outline btn-big" href="../index.html">← Voltar ao início</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Jogo para fãs, sem vínculo com a Netflix. Regra da casa: quem solta primeiro com 2+ apostando leva −1.
+  </footer>
+</div>
+
+<div id="howto-modal" class="modal hidden" role="dialog" aria-label="Como jogar">
+  <div class="modal-card card">
+    <h2>Como jogar</h2>
+    <ol class="howto">
+      <li>Segure o botão para entrar no leilão durante a contagem de 5 s. Solte para ficar de fora sem gastar nada.</li>
+      <li>Depois, segure: seu tempo corre enquanto você segura. O quadro mostra só o tempo do leilão, nunca quem está segurando.</li>
+      <li>Quem segurar por último leva a pedra. Quem soltar perde o tempo que segurou.</li>
+      <li>Dois últimos soltando com 0,1 s de diferença anulam o leilão.</li>
+      <li>Tempo zerado empurra seu botão para fora.</li>
+      <li><strong>Regra da casa:</strong> com 2+ apostando, quem soltar primeiro leva −1. Empate: ninguém leva.</li>
+      <li>Vence o maior placar (pontos − pedras −1); empate: mais tempo restante vence.</li>
+    </ol>
+    <button id="btn-howto-close" type="button" class="btn btn-gold btn-big">Entendi</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
