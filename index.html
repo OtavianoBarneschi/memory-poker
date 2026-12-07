@@ -43,73 +43,73 @@ footer{text-align:center;color:#6b7684;font-size:.8rem;padding:0 16px 28px}
   <p class="disclaimer">Projeto de fãs, sem vínculo com a Netflix. Feito em HTML, CSS e JS puros — sem build, sem servidor.</p>
 </header>
 <main>
-  <div class="filters" role="group" aria-label="Filtrar jogos por número de jogadores">
+  <div class="filters" role="group" aria-label="Filtrar jogos por número de pessoas">
     <button class="filter-btn active" type="button" data-filter="all" aria-pressed="true">Todos</button>
     <button class="filter-btn" type="button" data-filter="solo" aria-pressed="false">Solo</button>
-    <button class="filter-btn" type="button" data-filter="2" aria-pressed="false">2 jogadores</button>
-    <button class="filter-btn" type="button" data-filter="party" aria-pressed="false">Festa 3+</button>
+    <button class="filter-btn" type="button" data-filter="2" aria-pressed="false">2 pessoas</button>
+    <button class="filter-btn" type="button" data-filter="party" aria-pressed="false">3+ pessoas</button>
   </div>
-  <p class="count" id="game-count">9 jogos</p>
+  <p class="count" id="game-count" role="status">9 jogos</p>
   <div class="grid">
 
-    <article class="card" data-players="2">
+    <article class="card" data-players="solo 2 party">
       <span class="tag">PRINCIPAL · DIA 1</span>
       <h2>🃏 Poker da Memória</h2>
-      <p class="meta">2 jogadores · ~5 min</p>
+      <p class="meta">Solo, contra robô ou 2+ pessoas · ~5 min</p>
       <p class="desc">Memorize 16 cartas em 20 segundos e escolha 2 às cegas para formar a melhor mão de pôquer.</p>
       <p class="record" data-record-for="poker-da-memoria"></p>
       <a class="btn" href="poker-da-memoria/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="2 party">
+    <article class="card" data-players="solo 2 party">
       <span class="tag">PRINCIPAL · S2/S3</span>
       <h2>🧱 Wall Go</h2>
-      <p class="meta">2–3 jogadores · ~20 min</p>
+      <p class="meta">Contra robôs ou 2–3 pessoas · ~20 min</p>
       <p class="desc">Mova suas peças e levante muros para cercar território. Quem dominar mais quadrados vence.</p>
       <p class="record" data-record-for="wall-go"></p>
       <a class="btn" href="wall-go/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="2 party">
+    <article class="card" data-players="solo">
       <span class="tag">PRISÃO · S2</span>
       <h2>🎯 Sniper Hold'em</h2>
-      <p class="meta">2–5 jogadores · ~15 min</p>
+      <p class="meta">Você + 1–4 robôs · ~15 min</p>
       <p class="desc">Hold'em com cartas numeradas — e um sniper: adivinhe a mão alheia e ela despenca no ranking.</p>
       <p class="record" data-record-for="sniper-holdem"></p>
       <a class="btn" href="sniper-holdem/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="party">
+    <article class="card" data-players="solo">
       <span class="tag">SEMIFINAL · S3</span>
       <h2>🎲 Hit, Stay</h2>
-      <p class="meta">5 jogadores · ~15 min</p>
+      <p class="meta">Você + 4 robôs · ~15 min</p>
       <p class="desc">Blackjack às cegas: chegue o mais perto do limite do dado sem estourar — e aposte no caminho.</p>
       <p class="record" data-record-for="hit-stay"></p>
       <a class="btn" href="hit-stay/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="party">
+    <article class="card" data-players="solo">
       <span class="tag">PRISÃO · S3</span>
       <h2>🪨 Heavy 13</h2>
-      <p class="meta">4–7 jogadores · ~20 min</p>
+      <p class="meta">Você + 3–6 robôs · ~20 min</p>
       <p class="desc">Pedras secretas em três suportes: quem empurrar um suporte para 13 ou mais leva a penalidade.</p>
       <p class="record" data-record-for="heavy-13"></p>
       <a class="btn" href="heavy-13/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="2 party">
+    <article class="card" data-players="solo 2 party">
       <span class="tag">PRISÃO · S2</span>
       <h2>⏱️ Time Auction</h2>
-      <p class="meta">2–6 jogadores · ~10 min</p>
+      <p class="meta">Contra robôs ou 2–6 pessoas · ~10 min</p>
       <p class="desc">Leilão de tempo: segure o botão para levar a pedra — mas cada segundo segurado é tempo perdido.</p>
       <p class="record" data-record-for="time-auction"></p>
       <a class="btn" href="time-auction/">▶ Jogar</a>
     </article>
 
-    <article class="card" data-players="party">
+    <article class="card" data-players="solo">
       <span class="tag">PRISÃO · S3</span>
       <h2>🐷 Piggy Bank</h2>
-      <p class="meta">4 jogadores · ~10 min</p>
+      <p class="meta">Você + 3 robôs · ~10 min</p>
       <p class="desc">Cofrinhos passam de mão em mão com moedas pretas e brancas. Lembre o que entrou — e duvide dos outros.</p>
       <p class="record" data-record-for="piggy-bank"></p>
       <a class="btn" href="piggy-bank/">▶ Jogar</a>
@@ -128,7 +128,7 @@ footer{text-align:center;color:#6b7684;font-size:.8rem;padding:0 16px 28px}
       <span class="tag">SOLO</span>
       <h2>🔢 Contar Retângulos</h2>
       <p class="meta">Solo · ~5 min</p>
-      <p class="desc">Quantos retângulos cabem numa grade? Conte rápido, conte certo — a pressão é o adversário.</p>
+      <p class="desc">Conte quantos retângulos da grade somam exatamente o valor-alvo antes que o tempo acabe.</p>
       <p class="record" data-record-for="count-rectangles"></p>
       <a class="btn" href="count-rectangles/">▶ Jogar</a>
     </article>
@@ -148,7 +148,7 @@ footer{text-align:center;color:#6b7684;font-size:.8rem;padding:0 16px 28px}
       card.classList.toggle('hidden', !show);
       if (show) shown++;
     });
-    countEl.textContent = filter === 'all' ? '9 jogos' : shown + ' de 9 jogos';
+    countEl.textContent = shown === cards.length ? cards.length + ' jogos' : shown + ' de ' + cards.length + ' jogos';
   }
   buttons.forEach(function (btn) {
     btn.addEventListener('click', function () {

@@ -105,6 +105,24 @@
         <p id="online-error" class="error hidden"></p>
       </div>
 
+      <div id="deck-style-field" class="deck-picker">
+        <label class="field" for="deck-style">
+          <span>Estilo do baralho</span>
+          <select id="deck-style">
+            <option value="classic">Clássico</option>
+            <option value="teatro-de-papel">Teatro de Papel</option>
+            <option value="risografia-pop">Risografia Pop</option>
+            <option value="art-deco">Art Déco</option>
+            <option value="porcelana-pintada">Porcelana Pintada</option>
+          </select>
+        </label>
+        <div id="deck-preview" class="deck-preview hidden">
+          <img id="deck-preview-diamonds" width="46" height="69" alt="7 de Ouros">
+          <img id="deck-preview-clubs" width="46" height="69" alt="Dama de Paus">
+        </div>
+        <p id="deck-host-note" class="hint hidden">O anfitrião escolhe o baralho para todos na sala.</p>
+      </div>
+
       <div class="names">
         <label class="field">
           <span id="label-p1">Jogador 1</span>
@@ -217,7 +235,7 @@
   </main>
 
   <footer class="footer">
-    Jogo para fãs, sem vínculo com a Netflix. As cartas usam apenas texto (♠ ♥ ♦ ♣).
+    Jogo para fãs, sem vínculo com a Netflix.
   </footer>
 </div>
 

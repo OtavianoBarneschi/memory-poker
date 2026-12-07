@@ -68,8 +68,11 @@ h2 { font-size: 1.1rem; }
 .names input[disabled] { opacity: .75; }
 
 .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.preset { cursor: pointer; }
-.preset input { position: absolute; opacity: 0; pointer-events: none; }
+.preset { position: relative; cursor: pointer; }
+.preset input {
+  position: absolute; top: 0; left: 0; width: 1px; height: 1px;
+  margin: 0; padding: 0; opacity: 0; pointer-events: none;
+}
 .preset-body {
   display: flex; flex-direction: column; gap: 2px;
   padding: 12px; border: 1px solid var(--border); border-radius: 12px;

@@ -12,6 +12,8 @@ Jogo web do **Poker da Memória** (Memory Poker), o minijogo do reality **Jogo d
 
 ## Como jogar
 
+Em **Configurar partida → Estilo do baralho**, escolha Clássico, Teatro de Papel, Risografia Pop, Art Déco ou Porcelana Pintada. Nas salas, todos usam o estilo escolhido pelo anfitrião.
+
 1. **Memorize** as 16 cartas do tabuleiro 4×4 por **20 segundos** (ou toque em “Já memorizei”).
 2. As cartas viram para baixo, identificadas de **A a P**, e **3 cartas comunitárias** são reveladas.
 3. Cada jogador escolhe **secretamente 2 cartas** do tabuleiro, em até **60 segundos**, para formar a melhor mão de 5 cartas com as comunitárias.
@@ -164,7 +166,7 @@ Casos verificados: (a) 2 empatam em 1º → 4 e 4, próximo 3º; (b) 3 empatam e
 
 ## Publicar no Cloudflare Pages (projeto `memorypoker`)
 
-O site é estático: basta publicar a pasta com `index.html`, `styles.css` e `app.js`.
+O hub é estático. Publique a raiz do repositório, incluindo `poker-da-memoria/assets/decks/` com as imagens dos baralhos.
 
 ### Opção 1 — pelo GitHub (recomendado)
 

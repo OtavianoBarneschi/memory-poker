@@ -230,9 +230,12 @@ if (typeof document !== 'undefined') {
   const $ = (id) => document.getElementById(id);
   const MEMORIZE_SECONDS = 20;
   const PICK_SECONDS = 60;
+  const ILLUSTRATED_DECKS = new Set(['teatro-de-papel', 'risografia-pop', 'art-deco', 'porcelana-pintada']);
+  const SUIT_FILES = { '♠': 'spades', '♥': 'hearts', '♦': 'diamonds', '♣': 'clubs' };
 
   const G = {
     mode: 'local', players: [], round: 1, totalRounds: 5, suddenDeath: false,
+    deckStyle: 'classic',
     board: [], community: [], phase: 'setup', pickerIndex: 0,
     currentPicks: [], picks: [[], []], timerId: null, timerEnd: 0, timerTotal: 1,
     history: [], matchOver: false,
@@ -290,10 +293,32 @@ if (typeof document !== 'undefined') {
   }
 
   /* ---------- Render ---------- */
+  function normalizeDeckStyle(style) {
+    return ILLUSTRATED_DECKS.has(style) ? style : 'classic';
+  }
+  function deckImage(style, file) {
+    return `assets/decks/${style}/${file}.webp`;
+  }
+  function addCardArtwork(element, file) {
+    if (G.deckStyle === 'classic') return;
+    element.classList.add('illustrated');
+    const image = new Image();
+    image.className = 'card-artwork';
+    image.alt = '';
+    image.hidden = true;
+    image.addEventListener('load', () => { image.hidden = false; }, { once: true });
+    image.src = deckImage(G.deckStyle, file);
+    element.appendChild(image);
+  }
+  function renderCardFace(element, card) {
+    if (RED_SUITS.has(card.suit)) element.classList.add('red');
+    element.innerHTML = `<span class="rank">${rankLabel(card.rank)}</span><span class="suit">${card.suit}</span>`;
+    addCardArtwork(element, `${SUIT_FILES[card.suit]}-${card.rank}`);
+  }
   function cardEl(c, small) {
     const d = document.createElement('div');
-    d.className = 'playing-card' + (RED_SUITS.has(c.suit) ? ' red' : '') + (small ? ' small' : '');
-    d.innerHTML = `<span class="rank">${rankLabel(c.rank)}</span><span class="suit">${c.suit}</span>`;
+    d.className = 'playing-card' + (small ? ' small' : '');
+    renderCardFace(d, c);
     return d;
   }
   function renderCommunity(show) {
@@ -320,8 +345,11 @@ if (typeof document !== 'undefined') {
         ? [0, 1].filter(p => (G.picks[p] || []).includes(i)) : [];
       if ((faceUp || revealPicks) && c) {
         b.classList.add('face-up');
-        if (RED_SUITS.has(c.suit)) b.classList.add('red');
-        b.innerHTML = `<span class="rank">${rankLabel(c.rank)}</span><span class="suit">${c.suit}</span><span class="pos" style="font-size:.7rem;opacity:.6">${POSITIONS[i]}</span>`;
+        renderCardFace(b, c);
+        const position = document.createElement('span');
+        position.className = 'pos';
+        position.textContent = POSITIONS[i];
+        b.appendChild(position);
         b.disabled = true;
         if (pickedHere.length) {
           b.classList.add('picked-by');
@@ -332,6 +360,7 @@ if (typeof document !== 'undefined') {
       } else {
         b.classList.add('face-down');
         b.innerHTML = `<span class="pos">${POSITIONS[i]}</span><span class="back">virada</span>`;
+        addCardArtwork(b, 'back');
         if (G.currentPicks.includes(i)) b.classList.add('selected');
         if (G.phase === 'pick' && !G.matchOver) {
           b.addEventListener('click', () => togglePick(i));
@@ -425,6 +454,7 @@ if (typeof document !== 'undefined') {
       type: 'start-round', board: G.board, community: G.community,
       round: G.round, totalRounds: G.totalRounds,
       memorizeDeadline: G.timerEnd, // convidado conta o mesmo fim
+      deckStyle: G.deckStyle,
       names: G.players.map(p => p.name),
       scores: G.players.map(p => p.score),
     });
@@ -682,6 +712,7 @@ if (typeof document !== 'undefined') {
     const n1 = ($('name-p1').value || 'Jogador 1').trim();
     const n2 = ($('name-p2').value || 'Jogador 2').trim();
     G.mode = mode; G.totalRounds = total; G.round = 1; G.suddenDeath = false; G.matchOver = false; G.history = [];
+    G.deckStyle = normalizeDeckStyle($('deck-style').value);
     $('history').innerHTML = '<li class="hint">Nenhuma rodada concluída ainda.</li>';
     $('btn-next-round').textContent = '➜ Próxima rodada';
     if (mode === 'solo') G.players = [{ name: n1, score: 0 }];
@@ -942,6 +973,7 @@ if (typeof document !== 'undefined') {
     // Convidados recebem TUDO, menos o tabuleiro (nunca veem as cartas).
     partyBroadcast({
       type: 'party-start-round', round: G.round, totalRounds: G.totalRounds,
+      deckStyle: G.deckStyle,
       community: G.community, memorizeDeadline,
       players: G.players.map(p => ({ id: p.id, name: p.name, score: p.score, isHost: !!p.isHost })),
       config: cfg,
@@ -1152,6 +1184,7 @@ if (typeof document !== 'undefined') {
     }
     if (msg.type === 'party-start-round') {
       G.mode = 'party';
+      G.deckStyle = normalizeDeckStyle(msg.deckStyle);
       G.round = msg.round; G.totalRounds = msg.totalRounds;
       G.community = msg.community; G.board = []; // convidado NUNCA recebe o tabuleiro
       G.players = (msg.players || []).map(p => ({ id: p.id, name: p.name, score: p.score || 0, isHost: !!p.isHost }));
@@ -1345,6 +1378,7 @@ if (typeof document !== 'undefined') {
     }
     if (msg.type === 'start-round') {
       G.mode = 'online';
+      G.deckStyle = normalizeDeckStyle(msg.deckStyle);
       G.board = msg.board; G.community = msg.community;
       G.round = msg.round; G.totalRounds = msg.totalRounds;
       G.suddenDeath = G.round > msg.totalRounds;
@@ -1413,6 +1447,21 @@ if (typeof document !== 'undefined') {
   ['cfg-memorize', 'cfg-pick'].forEach(id => {
     const el = $(id); if (el) el.addEventListener('input', updateTimersNote);
   });
+
+  function updateDeckPicker() {
+    const mode = $('mode').value;
+    const joining = (mode === 'party' && !$('party-join-info').classList.contains('hidden')) ||
+      (mode === 'online' && !$('join-info').classList.contains('hidden'));
+    const style = normalizeDeckStyle($('deck-style').value);
+    $('deck-style-field').classList.toggle('hidden', joining);
+    $('deck-host-note').classList.toggle('hidden', mode !== 'online' && mode !== 'party');
+    $('deck-preview').classList.toggle('hidden', style === 'classic');
+    if (style !== 'classic') {
+      $('deck-preview-diamonds').src = deckImage(style, 'diamonds-7');
+      $('deck-preview-clubs').src = deckImage(style, 'clubs-12');
+    }
+  }
+  $('deck-style').addEventListener('change', updateDeckPicker);
   $('mode').addEventListener('change', () => {
     updateTimersNote();
     const m = $('mode').value;
@@ -1423,14 +1472,17 @@ if (typeof document !== 'undefined') {
     $('label-p1').textContent = m === 'solo' ? 'Seu nome' : m === 'online' ? 'Seu nome' : m === 'party' ? 'Seu nome (anfitrião ou convidado)' : 'Jogador 1';
     $('label-p2').textContent = m === 'online' ? 'Nome do outro jogador' : 'Jogador 2';
     $('name-p2').value = m === 'bot' ? 'Robô 🤖' : $('name-p2').value;
+    updateDeckPicker();
   });
   $('rounds').addEventListener('change', updateBestOfLine);
   $('btn-party-host').addEventListener('click', () => {
     $('party-host-info').classList.remove('hidden'); $('party-join-info').classList.add('hidden');
+    updateDeckPicker();
     $('party-error').classList.add('hidden'); partyCreateHost();
   });
   $('btn-party-join-mode').addEventListener('click', () => {
     $('party-join-info').classList.remove('hidden'); $('party-host-info').classList.add('hidden');
+    updateDeckPicker();
     $('party-config').classList.add('hidden');
     $('party-error').classList.add('hidden');
   });
@@ -1441,10 +1493,12 @@ if (typeof document !== 'undefined') {
   $('btn-wait-quit').addEventListener('click', quitToMenu);
   $('btn-host').addEventListener('click', () => {
     $('host-info').classList.remove('hidden'); $('join-info').classList.add('hidden');
+    updateDeckPicker();
     $('online-error').classList.add('hidden'); createHost();
   });
   $('btn-join-mode').addEventListener('click', () => {
     $('join-info').classList.remove('hidden'); $('host-info').classList.add('hidden');
+    updateDeckPicker();
     $('online-error').classList.add('hidden');
   });
   $('btn-join').addEventListener('click', joinRoom);
@@ -1477,4 +1531,5 @@ if (typeof document !== 'undefined') {
   $('field-p2').classList.remove('hidden');
   updateTimersNote();
   updateBestOfLine();
+  updateDeckPicker();
 }

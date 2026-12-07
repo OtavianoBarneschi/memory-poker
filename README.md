@@ -4,7 +4,7 @@ Recriações para fãs dos minijogos do reality **The Devil's Plan / Jogo do Dia
 
 > Projeto de fãs, sem vínculo com a Netflix. Feito em HTML + CSS + JavaScript puros, sem build e sem framework. Cada jogo é uma pasta independente com `index.html`, `style.css` e `app.js`.
 
-**Online:** https://memorypoker.pages.dev (Poker da Memória — o hub ainda não foi publicado)
+**Online:** [Jogos do Diabo](https://memorypoker.pages.dev/)
 
 ## Como rodar localmente
 
