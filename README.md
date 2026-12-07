@@ -36,9 +36,43 @@ Desempates: cartas mais altas, depois os kickers. **A-2-3-4-5 é um straight vá
 | Modo | Como funciona |
 |---|---|
 | 👥 **Com amigos no mesmo aparelho** | 2 jogadores. Tela de “passe o aparelho” entre as escolhas, para o Jogador 2 não ver as cartas do Jogador 1. |
+| 🏠 **Jogar local (tela principal + celulares)** | Um celular é a **tela principal** (onde todos memorizam). Os outros entram com um código de 6 letras e são só **controles**: veem as comunitárias e as letras A–P, nunca o tabuleiro. Pontuação por colocação, configurável. Ver seção abaixo. |
 | 🤖 **Contra o robô** | O robô tem memória imperfeita: acerta a melhor escolha em ~70% das vezes; no resto, escolhe uma jogada plausível ou aleatória. |
 | 🎯 **Solo / Treino** | 1 jogador. Pontos pela força da mão (Carta Alta = 1 … Straight Flush = 9, Royal Flush = 10). |
 | 🌐 **Online com código** | Anfitrião cria uma sala com código de 6 letras; o convidado entra com o código. O anfitrião sincroniza tabuleiro, comunitárias, escolhas e resultado. Requer internet (PeerJS). Se a conexão falhar, o jogo mostra o erro e sugere o modo no mesmo aparelho. |
+
+### 🏠 Jogar local — como funciona
+
+1. No celular principal, escolha **“Jogar local”** e toque em **“Criar sala local”**. Um código de 6 letras aparece.
+2. Nos outros celulares, escolha **“Jogar local” → “Entrar com código”**, digite o código e um nome. Eles ficam na tela **“Aguardando o anfitrião iniciar”**.
+3. O anfitrião configura a partida **antes de começar** e toca em **“Começar o jogo”**:
+   - **Memorização:** 5–60 s (padrão 20 s)
+   - **Escolha:** 15–120 s (padrão 60 s)
+   - **Rodadas:** 1–10 (padrão 5)
+   - **Anfitrião também joga:** ligado por padrão; desligado, o anfitrião só conduz a partida
+   - **Pontuação por colocação:** 1º, 2º, 3º, 4º, outras colocações e último lugar (padrões 5 / 3 / 2 / 1 / 0 / −1)
+4. **Memorização:** as 16 cartas aparecem **só na tela principal**. Nos controles aparece apenas “Olhe para a tela principal para memorizar” + o tempo. O anfitrião pode encerrar antes com “Já memorizei”.
+5. As cartas viram (A–P) e as 3 comunitárias aparecem em todos os celulares. Cada jogador escolhe **2 letras em segredo** no seu celular. A tela principal mostra **quem já escolheu** (só os nomes, nunca as cartas).
+6. Quando todos escolhem ou o tempo acaba, a tela principal revela as mãos de todos, a colocação, os pontos da rodada e o placar. Os controles veem o mesmo resultado.
+7. Só o anfitrião avança para a próxima rodada. No fim das rodadas, aparece o vencedor da partida.
+
+> Os controles **nunca recebem** as cartas do tabuleiro: o anfitrião envia só as comunitárias e as letras A–P. As cartas de cada jogador só aparecem no resultado, depois que todos já escolheram.
+
+### Pontuação do modo local
+
+- Colocação na rodada: **1º = 5, 2º = 3, 3º = 2, 4º = 1, outras = 0, último = −1** (tudo editável na configuração).
+- O valor de **último lugar** vale para quem ficar em último, mesmo que a colocação dele normalmente valesse outra coisa (ex.: em 4 jogadores, o 4º leva −1, não 1).
+- Quem **não escolhe 2 cartas no tempo** fica em último (empatado com outros que também não escolheram) e leva os pontos de último lugar.
+- **Desempate:** mão de pôquer → kickers → **carta menor** (quem escolheu a menor carta vence). Se ainda assim for idêntico (ex.: os dois escolheram as mesmas 2 cartas), é empate de verdade e os pontos são divididos.
+- **Empate divide os pontos:** se *k* jogadores empatam nas colocações *p…p+k−1*, cada um leva a **média** dos pontos dessas colocações, e o próximo jogador é o *p+k*. Ex.: 2 empatam em 1º → (5+3)/2 = **4 pontos cada**, o próximo é o **3º colocado**. 3 empatam em 1º → (5+3+2)/3 = 3,33 cada.
+
+### Testar o modo local com 2 abas/celulares
+
+1. Sirva a pasta (`python3 -m http.server 8000`) e abra o jogo em duas abas (ou dois celulares na mesma rede, se o servidor estiver acessível).
+2. Aba 1 (anfitrião): modo **Jogar local** → **Criar sala local** → anote o código.
+3. Aba 2 (convidado): modo **Jogar local** → **Entrar com código** → digite o código e um nome.
+4. Na aba 1, confira o nome na lista “Quem entrou” e toque em **Começar o jogo**.
+5. Memorize na aba 1, toque em “Já memorizei”, escolha 2 cartas em cada aba e confira o resultado nas duas.
 
 Todos os modos, exceto o online, funcionam **offline**, direto no navegador.
 
@@ -83,6 +117,19 @@ console.log(compareHands(
 ```
 
 Casos cobertos: straight flush > quadra, straight baixo A-2-3-4-5, desempate de full house pela trinca, desempate de flush pela carta mais alta e mãos idênticas empatam.
+
+### Testes da pontuação do modo local (`scorePartyRound` em `app.js`)
+
+```bash
+node -e "
+const m = require('./app.js');
+// 2 empatam em 1º -> 4 pts cada, o próximo é 3º; 3 empatam em 1º -> 3,33 cada
+// último lugar de 4 jogadores leva -1; desempate pela menor carta escolhida;
+// escolhas idênticas dividem; quem não escolhe leva os pontos de último.
+"
+```
+
+Casos verificados: (a) 2 empatam em 1º → 4 e 4, próximo 3º; (b) 3 empatam em 1º → 3,33 cada; (c) último lugar em jogo de 4 → −1; (d) mesma mão, menor carta escolhida vence (carta 2 vence carta 3); (e) escolhas idênticas dividem os pontos; sem escolha → pontos de último; tabela personalizada (ex.: 1º = 10, último = −5) respeitada.
 
 ---
 
@@ -134,11 +181,12 @@ npx wrangler pages deploy . --project-name memorypoker
 |---|---|
 | `index.html` | Estrutura: setup, tabuleiro, comunitárias, placar, histórico e telas de revelação. |
 | `styles.css` | Visual cassino escuro, mobile-first, cartas em texto (♠ ♥ ♦ ♣). |
-| `app.js` | Regras, avaliador de pôquer, timers, 4 modos (local, robô, solo e online via PeerJS). |
+| `app.js` | Regras, avaliador de pôquer, timers, 5 modos (local, jogar local, robô, solo e online via PeerJS) e pontuação do modo local. |
 | `README.md` | Este arquivo. |
 
 ## Limitações conhecidas
 
+- **Jogar local:** depende do PeerJS (CDN `unpkg.com`) e do servidor público de sinalização do PeerJS, como o modo online. Os celulares precisam de internet para se conectar, mesmo estando no mesmo lugar. O anfitrião é o centro da sala: se ele fechar a aba, a sala acaba. Um convidado que desconectar no meio da rodada conta como “não escolheu” naquela rodada (o anfitrião pode continuar). Convidados devem entrar **antes** de a partida começar; entrar no meio da partida não é suportado.
 - **Online:** depende do PeerJS (CDN `unpkg.com`) e do servidor público de sinalização do PeerJS. Sem internet, ou se o serviço estiver fora do ar, o modo online não conecta — o jogo avisa e sugere o modo local. Não há servidor próprio nem persistência de salas: se o anfitrião fechar a aba, a sala acaba.
 - **Online:** o anfitrião é quem inicia as rodadas; o convidado aguarda. Se um jogador fechar a aba no meio da rodada, a partida online trava e precisa ser reiniciada.
 - O jogo não salva placar entre sessões (sem conta nem banco de dados).

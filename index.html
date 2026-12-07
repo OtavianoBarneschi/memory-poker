@@ -35,11 +35,55 @@
         <span>Modo de jogo</span>
         <select id="mode">
           <option value="local">👥 Com amigos no mesmo aparelho (2 jogadores)</option>
+          <option value="party">🏠 Jogar local (tela principal + celulares)</option>
           <option value="bot">🤖 Contra o robô</option>
           <option value="solo">🎯 Solo / Treino</option>
           <option value="online">🌐 Online com código</option>
         </select>
       </label>
+
+      <div id="party-box" class="online-box hidden">
+        <p class="hint"><strong>Jogar local:</strong> um celular é a <strong>tela principal</strong> (onde todos memorizam as cartas). Os outros celulares são só <strong>controles</strong>: eles nunca mostram o tabuleiro, só as cartas comunitárias e as letras A–P para escolher.</p>
+        <div class="online-row">
+          <button type="button" id="btn-party-host" class="btn btn-gold">Criar sala local</button>
+          <button type="button" id="btn-party-join-mode" class="btn btn-outline">Entrar com código</button>
+        </div>
+        <div id="party-host-info" class="hidden">
+          <p>Seu código da sala:</p>
+          <div class="room-code" id="party-room-code">------</div>
+          <p id="party-status" class="status">Aguardando jogadores entrarem…</p>
+          <h3>Quem entrou</h3>
+          <ul id="party-guest-list" class="history"><li class="hint">Ninguém entrou ainda.</li></ul>
+        </div>
+        <div id="party-join-info" class="hidden">
+          <label class="field">
+            <span>Código da sala (6 letras)</span>
+            <input id="party-join-code" type="text" maxlength="6" placeholder="Ex.: KQJ7XA" autocomplete="off">
+          </label>
+          <button type="button" id="btn-party-join" class="btn btn-gold">Entrar na sala</button>
+        </div>
+        <p id="party-error" class="error hidden"></p>
+
+        <div id="party-config" class="hidden">
+          <h3>Configuração da partida</h3>
+          <div class="names">
+            <label class="field"><span>Memorização (s)</span><input id="cfg-memorize" type="number" min="5" max="60" step="1" value="20"></label>
+            <label class="field"><span>Escolha (s)</span><input id="cfg-pick" type="number" min="15" max="120" step="5" value="60"></label>
+          </div>
+          <label class="field"><span>Rodadas da partida</span><input id="cfg-rounds" type="number" min="1" max="10" step="1" value="5"></label>
+          <label class="field check"><input id="cfg-host-plays" type="checkbox" checked> <span>Anfitrião também joga</span></label>
+          <h3>Pontuação por colocação na rodada</h3>
+          <p class="hint">Desempate: carta menor. Empate divide os pontos das colocações empatadas. Último lugar usa o valor de “Último”, não o da colocação.</p>
+          <div class="score-grid">
+            <label class="field"><span>1º lugar</span><input id="score-1st" type="number" step="1" value="5"></label>
+            <label class="field"><span>2º lugar</span><input id="score-2nd" type="number" step="1" value="3"></label>
+            <label class="field"><span>3º lugar</span><input id="score-3rd" type="number" step="1" value="2"></label>
+            <label class="field"><span>4º lugar</span><input id="score-4th" type="number" step="1" value="1"></label>
+            <label class="field"><span>Outras colocações</span><input id="score-middle" type="number" step="1" value="0"></label>
+            <label class="field"><span>Último lugar</span><input id="score-last" type="number" step="1" value="-1"></label>
+          </div>
+        </div>
+      </div>
 
       <div id="online-box" class="online-box hidden">
         <div class="online-row">
@@ -70,7 +114,7 @@
         </label>
       </div>
 
-      <label class="field">
+      <label class="field" id="field-rounds">
         <span>Rodadas da partida</span>
         <select id="rounds">
           <option value="3">3 rodadas</option>
@@ -86,7 +130,8 @@
 
   <!-- ============ GAME ============ -->
   <main id="screen-game" class="screen hidden">
-    <section class="scoreboard card">
+    <div id="role-banner" class="role-banner hidden"></div>
+    <section class="scoreboard card" id="scoreboard">
       <div class="score" id="score-p1"><span class="sname">Jogador 1</span><span class="snum">0</span></div>
       <div class="round-info">
         <div id="round-label">Rodada 1 de 5</div>
@@ -94,10 +139,26 @@
       </div>
       <div class="score" id="score-p2"><span class="sname">Jogador 2</span><span class="snum">0</span></div>
     </section>
+    <section id="party-leaderboard" class="card hidden">
+      <h2 class="section-title">🏆 Placar — <span id="party-round-label">Rodada 1 de 5</span></h2>
+      <div id="party-phase" class="phase">—</div>
+      <ol id="leaderboard-list" class="leaderboard"></ol>
+    </section>
 
     <div id="timer-bar" class="timer-bar"><div id="timer-fill"></div><span id="timer-text">20</span></div>
 
-    <section class="card">
+    <section id="guest-memorize" class="card hidden">
+      <div class="big-emoji center">👀</div>
+      <h2 class="center">Olhe para a tela principal para memorizar</h2>
+      <p class="hint center">As cartas só aparecem no celular do anfitrião. Aqui você não vê o tabuleiro — só o tempo restante.</p>
+    </section>
+
+    <section class="card" id="pick-status-card" hidden>
+      <h2 class="section-title">Quem já escolheu</h2>
+      <ul id="pick-status-list" class="history"></ul>
+    </section>
+
+    <section class="card" id="community-section">
       <h2 class="section-title">Cartas comunitárias</h2>
       <div id="community" class="community">
         <div class="card-slot empty">?</div>
@@ -107,7 +168,7 @@
       <p id="community-hint" class="hint center">As cartas comunitárias aparecem depois da memorização.</p>
     </section>
 
-    <section class="card">
+    <section class="card" id="board-section">
       <h2 class="section-title"><span id="board-title">Tabuleiro — memorize!</span></h2>
       <div id="board" class="board"></div>
       <p id="board-hint" class="hint center">Toque em “Já memorizei” quando estiver pronto.</p>
@@ -129,6 +190,17 @@
     <section class="card">
       <h2 class="section-title">Histórico de rodadas</h2>
       <ul id="history" class="history"><li class="hint">Nenhuma rodada concluída ainda.</li></ul>
+    </section>
+  </main>
+
+  <!-- ============ WAIT (guest waiting for host) ============ -->
+  <main id="screen-wait" class="screen hidden">
+    <section class="card panel center">
+      <div class="big-emoji">⏳</div>
+      <h1>Aguardando o anfitrião iniciar</h1>
+      <p>Você entrou na sala <strong id="wait-code">------</strong> como <strong id="wait-name">—</strong>.</p>
+      <p id="wait-status" class="hint">Quando o anfitrião iniciar, as cartas aparecem só na tela principal. Aqui você só escolhe as letras A–P.</p>
+      <button id="btn-wait-quit" class="btn btn-outline">Sair da sala</button>
     </section>
   </main>
 

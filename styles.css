@@ -73,6 +73,20 @@ body {
 .status { color: var(--muted); }
 .error { color: #ff8a8a; font-weight: 700; }
 
+.role-banner {
+  text-align: center; font-weight: 900; letter-spacing: .08em;
+  border-radius: 12px; padding: 10px; margin-bottom: 12px;
+  background: var(--gold); color: #231a02; font-size: 1.05rem;
+}
+.role-banner.guest { background: #2a5c40; color: #fff; }
+.score-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+@media (max-width: 480px) { .score-grid { grid-template-columns: 1fr 1fr; } }
+.field.check { display: flex; align-items: center; gap: 10px; }
+.field.check input { width: auto; min-height: 28px; }
+.leaderboard { margin: 8px 0 0; padding-left: 22px; line-height: 1.7; }
+.leaderboard li { margin-bottom: 4px; }
+.leaderboard .pts { font-weight: 900; color: var(--gold); }
+
 /* Scoreboard */
 .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; text-align: center; }
 .score .sname { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
