@@ -68,6 +68,14 @@ body {
 .btn-small { min-height: 44px; font-size: .95rem; }
 .actions { display: grid; gap: 10px; margin-bottom: 12px; }
 .online-box { border: 1px dashed var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; }
+.room-mode-hint { margin: -4px 0 0; }
+.room-guide { margin: 0 0 12px; line-height: 1.5; }
+.room-panel { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.room-panel h3, .room-panel p { margin-top: 0; }
+.room-panel h3 { margin-bottom: 8px; font-size: 1rem; }
+.room-panel .status { margin-top: 12px; }
+.room-panel summary { cursor: pointer; font-weight: 700; }
+.btn:disabled { opacity: .55; cursor: default; }
 .online-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 480px) { .online-row { grid-template-columns: 1fr; } }
 .room-code {

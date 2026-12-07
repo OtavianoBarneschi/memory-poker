@@ -38,15 +38,21 @@ Desempates: cartas mais altas, depois os kickers. **A-2-3-4-5 é um straight vá
 | Modo | Como funciona |
 |---|---|
 | 👥 **Com amigos no mesmo aparelho** | 2 jogadores. Tela de “passe o aparelho” entre as escolhas, para o Jogador 2 não ver as cartas do Jogador 1. |
-| 🏠 **Jogar local (tela principal + celulares)** | Um celular é a **tela principal** (onde todos memorizam). Os outros entram com um código de 4 dígitos e são só **controles**: veem as comunitárias e as letras A–P, nunca o tabuleiro. Pontuação por colocação, configurável. Ver seção abaixo. |
+| 🏠 **Com código · juntos no mesmo local** | Todos memorizam as cartas na tela do anfitrião. Os convidados usam seus aparelhos para ver as comunitárias e escolher as letras A–P. |
 | 🤖 **Contra o robô** | O robô tem memória imperfeita: acerta a melhor escolha em ~70% das vezes; no resto, escolhe uma jogada plausível ou aleatória. |
 | 🎯 **Solo / Treino** | 1 jogador. Pontos pela força da mão (Carta Alta = 1 … Straight Flush = 9, Royal Flush = 10). |
-| 🌐 **Online com código** | Anfitrião cria uma sala com código de 4 dígitos; o convidado entra com o código. O anfitrião sincroniza tabuleiro, comunitárias, escolhas e resultado. Requer internet (PeerJS). Se a conexão falhar, o jogo mostra o erro e sugere o modo no mesmo aparelho. |
+| 🌐 **Com código · à distância** | Duas pessoas jogam por internet. Cada pessoa memoriza as cartas e faz as escolhas no próprio aparelho. |
 
-### 🏠 Jogar local — como funciona
+### Entrar com código ou link
 
-1. No celular principal, escolha **“Jogar local”** e toque em **“Criar sala local”**. Um código de 4 dígitos aparece (só números, ex.: 0427).
-2. Nos outros celulares, escolha **“Jogar local” → “Entrar com código”**, digite o código e um nome. Eles ficam na tela **“Aguardando o anfitrião iniciar”**.
+1. O anfitrião escolhe um modo **Com código**, informa seu nome e toca em **Criar sala**.
+2. O anfitrião toca em **Copiar link de convite** e envia o link. Quem abrir o link já encontra o modo e os quatro dígitos preenchidos. Quem receber só os dígitos escolhe o mesmo modo, toca em **Tenho um código** e digita o código.
+3. Cada convidado informa seu nome, toca em **Entrar na sala** e aguarda. Quando todos estiverem na sala, o anfitrião toca em **Começar o jogo**.
+
+### 🏠 Juntos no mesmo local
+
+1. Crie a sala no aparelho que todos usarão para memorizar as cartas.
+2. Envie o convite aos outros aparelhos antes de começar.
 3. O anfitrião configura a partida **antes de começar** e toca em **“Começar o jogo”**:
    - **Memorização:** 5–60 s (padrão 20 s)
    - **Escolha:** 15–120 s (padrão 60 s)
@@ -71,8 +77,8 @@ Desempates: cartas mais altas, depois os kickers. **A-2-3-4-5 é um straight vá
 ### Testar o modo local com 2 abas/celulares
 
 1. Sirva a pasta (`python3 -m http.server 8000`) e abra o jogo em duas abas (ou dois celulares na mesma rede, se o servidor estiver acessível).
-2. Aba 1 (anfitrião): modo **Jogar local** → **Criar sala local** → anote o código.
-3. Aba 2 (convidado): modo **Jogar local** → **Entrar com código** → digite o código e um nome.
+2. Aba 1 (anfitrião): **Com código · juntos no mesmo local** → **Criar sala**.
+3. Aba 2 (convidado): abra o link do convite ou selecione o mesmo modo e toque em **Tenho um código**. Informe seu nome e toque em **Entrar na sala**.
 4. Na aba 1, confira o nome na lista “Quem entrou” e toque em **Começar o jogo**.
 5. Memorize na aba 1, toque em “Já memorizei”, escolha 2 cartas em cada aba e confira o resultado nas duas.
 

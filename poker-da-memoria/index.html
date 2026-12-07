@@ -36,38 +36,54 @@
         <span>Modo de jogo</span>
         <select id="mode">
           <option value="local">👥 Com amigos no mesmo aparelho (2 jogadores)</option>
-          <option value="party">🏠 Jogar local (tela principal + celulares)</option>
+          <option value="party">🏠 Com código · juntos no mesmo local</option>
           <option value="bot">🤖 Contra o robô</option>
           <option value="solo">🎯 Solo / Treino</option>
-          <option value="online">🌐 Online com código</option>
+          <option value="online">🌐 Com código · à distância</option>
         </select>
       </label>
+      <p id="room-mode-hint" class="hint room-mode-hint">Recebeu um código? Escolha o mesmo modo de jogo de quem criou a sala.</p>
+
+      <div class="names">
+        <label class="field">
+          <span id="label-p1">Jogador 1</span>
+          <input id="name-p1" type="text" maxlength="20" value="Jogador 1" autocomplete="off">
+        </label>
+        <label class="field" id="field-p2">
+          <span>Jogador 2</span>
+          <input id="name-p2" type="text" maxlength="20" value="Jogador 2" autocomplete="off">
+        </label>
+      </div>
 
       <div id="party-box" class="online-box hidden">
-        <p class="hint"><strong>Jogar local:</strong> um celular é a <strong>tela principal</strong> (onde todos memorizam as cartas). Os outros celulares são só <strong>controles</strong>: eles nunca mostram o tabuleiro, só as cartas comunitárias e as letras A–P para escolher.</p>
+        <p class="room-guide">Todos olham para a <strong>tela de quem cria a sala</strong> para memorizar as 16 cartas. Cada convidado usa o próprio aparelho para escolher duas letras. Todos os aparelhos precisam de internet.</p>
         <div class="online-row">
-          <button type="button" id="btn-party-host" class="btn btn-gold">Criar sala local</button>
-          <button type="button" id="btn-party-join-mode" class="btn btn-outline">Entrar com código</button>
+          <button type="button" id="btn-party-host" class="btn btn-gold">Criar sala</button>
+          <button type="button" id="btn-party-join-mode" class="btn btn-outline">Tenho um código</button>
         </div>
-        <div id="party-host-info" class="hidden">
-          <p>Seu código da sala:</p>
+        <div id="party-host-info" class="room-panel hidden">
+          <h3>Convide os jogadores</h3>
+          <p class="hint">Envie o link ou passe os quatro dígitos da sala. Quem for digitar o código deve escolher <strong>Juntos no mesmo local</strong>.</p>
           <div class="room-code" id="party-room-code">----</div>
-          <p id="party-status" class="status">Aguardando jogadores entrarem…</p>
+          <button type="button" id="btn-party-invite" class="btn btn-outline btn-small" disabled>Copiar link de convite</button>
+          <label id="party-invite-link" class="field hidden"><span>Link de convite</span><input type="text" readonly></label>
+          <p id="party-status" class="status" role="status"></p>
           <h3>Quem entrou</h3>
           <ul id="party-guest-list" class="history"><li class="hint">Ninguém entrou ainda.</li></ul>
         </div>
-        <div id="party-join-info" class="hidden">
+        <form id="party-join-info" class="room-panel hidden" novalidate>
+          <p class="hint">Digite os quatro dígitos que o anfitrião enviou e aguarde que ele inicie a partida.</p>
           <label class="field">
             <span>Código da sala (4 dígitos)</span>
             <input id="party-join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
           </label>
-          <button type="button" id="btn-party-join" class="btn btn-gold">Entrar na sala</button>
-          <p id="party-join-status" class="status hidden"></p>
-        </div>
-        <p id="party-error" class="error hidden"></p>
+          <button type="submit" id="btn-party-join" class="btn btn-gold">Entrar na sala</button>
+          <p id="party-join-status" class="status hidden" role="status"></p>
+        </form>
+        <p id="party-error" class="error hidden" role="alert"></p>
 
-        <div id="party-config" class="hidden">
-          <h3>Configuração da partida</h3>
+        <details id="party-config" class="room-panel hidden">
+          <summary>Tempo, rodadas e pontuação</summary>
           <div class="names">
             <label class="field"><span>Memorização (s)</span><input id="cfg-memorize" type="number" min="5" max="60" step="1" value="20"></label>
             <label class="field"><span>Escolha (s)</span><input id="cfg-pick" type="number" min="15" max="120" step="5" value="60"></label>
@@ -84,67 +100,66 @@
             <label class="field"><span>Outras colocações</span><input id="score-middle" type="number" step="1" value="0"></label>
             <label class="field"><span>Último lugar</span><input id="score-last" type="number" step="1" value="-1"></label>
           </div>
-        </div>
+        </details>
       </div>
 
       <div id="online-box" class="online-box hidden">
+        <p class="room-guide">Para <strong>duas pessoas em aparelhos diferentes</strong>. Cada uma vê as 16 cartas e faz suas escolhas na própria tela.</p>
         <div class="online-row">
-          <button type="button" id="btn-host" class="btn btn-gold">Criar sala (sou o anfitrião)</button>
-          <button type="button" id="btn-join-mode" class="btn btn-outline">Entrar com código</button>
+          <button type="button" id="btn-host" class="btn btn-gold">Criar sala</button>
+          <button type="button" id="btn-join-mode" class="btn btn-outline">Tenho um código</button>
         </div>
-        <div id="host-info" class="hidden">
-          <p>Seu código da sala:</p>
+        <div id="host-info" class="room-panel hidden">
+          <h3>Convide a outra pessoa</h3>
+          <p class="hint">Envie o link ou passe os quatro dígitos da sala. Quem for digitar o código deve escolher <strong>À distância</strong>.</p>
           <div class="room-code" id="room-code">----</div>
-          <p id="online-status" class="status">Aguardando o outro jogador entrar…</p>
+          <button type="button" id="btn-online-invite" class="btn btn-outline btn-small" disabled>Copiar link de convite</button>
+          <label id="online-invite-link" class="field hidden"><span>Link de convite</span><input type="text" readonly></label>
+          <p id="online-status" class="status" role="status"></p>
         </div>
-        <label id="join-info" class="field hidden">
-          <span>Código da sala (4 dígitos)</span>
-          <input id="join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
-          <button type="button" id="btn-join" class="btn btn-gold">Entrar na sala</button>
-        </label>
-        <p id="online-error" class="error hidden"></p>
+        <form id="join-info" class="room-panel hidden" novalidate>
+          <p class="hint">Digite os quatro dígitos que o anfitrião enviou e aguarde que ele inicie a partida.</p>
+          <label class="field">
+            <span>Código da sala (4 dígitos)</span>
+            <input id="join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
+          </label>
+          <button type="submit" id="btn-join" class="btn btn-gold">Entrar na sala</button>
+          <p id="online-join-status" class="status hidden" role="status"></p>
+        </form>
+        <p id="online-error" class="error hidden" role="alert"></p>
       </div>
 
-      <div id="deck-style-field" class="deck-picker">
-        <label class="field" for="deck-style">
-          <span>Estilo do baralho</span>
-          <select id="deck-style">
-            <option value="classic">Clássico</option>
-            <option value="teatro-de-papel">Teatro de Papel</option>
-            <option value="risografia-pop">Risografia Pop</option>
-            <option value="art-deco">Art Déco</option>
-            <option value="porcelana-pintada">Porcelana Pintada</option>
+      <div id="match-options">
+        <div id="deck-style-field" class="deck-picker">
+          <label class="field" for="deck-style">
+            <span>Estilo do baralho</span>
+            <select id="deck-style">
+              <option value="classic">Clássico</option>
+              <option value="teatro-de-papel">Teatro de Papel</option>
+              <option value="risografia-pop">Risografia Pop</option>
+              <option value="art-deco">Art Déco</option>
+              <option value="porcelana-pintada">Porcelana Pintada</option>
+            </select>
+          </label>
+          <div id="deck-preview" class="deck-preview hidden">
+            <img id="deck-preview-diamonds" width="46" height="69" alt="7 de Ouros">
+            <img id="deck-preview-clubs" width="46" height="69" alt="Dama de Paus">
+          </div>
+          <p id="deck-host-note" class="hint hidden">O anfitrião escolhe o baralho para todos na sala.</p>
+        </div>
+
+        <label class="field" id="field-rounds">
+          <span>Rodadas da partida</span>
+          <select id="rounds">
+            <option value="3">3 rodadas</option>
+            <option value="5" selected>5 rodadas (padrão)</option>
+            <option value="7">7 rodadas</option>
           </select>
         </label>
-        <div id="deck-preview" class="deck-preview hidden">
-          <img id="deck-preview-diamonds" width="46" height="69" alt="7 de Ouros">
-          <img id="deck-preview-clubs" width="46" height="69" alt="Dama de Paus">
-        </div>
-        <p id="deck-host-note" class="hint hidden">O anfitrião escolhe o baralho para todos na sala.</p>
+
+        <p id="timers-note" class="timers-note">⏱️ Memorização: 20 s &nbsp;•&nbsp; Escolha: 60 s por jogador</p>
+        <button id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
       </div>
-
-      <div class="names">
-        <label class="field">
-          <span id="label-p1">Jogador 1</span>
-          <input id="name-p1" type="text" maxlength="20" value="Jogador 1" autocomplete="off">
-        </label>
-        <label class="field" id="field-p2">
-          <span id="label-p2">Jogador 2</span>
-          <input id="name-p2" type="text" maxlength="20" value="Jogador 2" autocomplete="off">
-        </label>
-      </div>
-
-      <label class="field" id="field-rounds">
-        <span>Rodadas da partida</span>
-        <select id="rounds">
-          <option value="3">3 rodadas</option>
-          <option value="5" selected>5 rodadas (padrão)</option>
-          <option value="7">7 rodadas</option>
-        </select>
-      </label>
-
-      <p id="timers-note" class="timers-note">⏱️ Memorização: 20 s &nbsp;•&nbsp; Escolha: 60 s por jogador</p>
-      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
     </section>
   </main>
 
@@ -219,7 +234,8 @@
       <div class="big-emoji">⏳</div>
       <h1>Aguardando o anfitrião iniciar</h1>
       <p>Você entrou na sala <strong id="wait-code">----</strong> como <strong id="wait-name">—</strong>.</p>
-      <p id="wait-status" class="hint">Quando o anfitrião iniciar, as cartas aparecem só na tela principal. Aqui você só escolhe as letras A–P.</p>
+      <p id="wait-guide" class="hint"></p>
+      <p id="wait-status" class="hint" role="status"></p>
       <button id="btn-wait-quit" class="btn btn-outline">Sair da sala</button>
     </section>
   </main>

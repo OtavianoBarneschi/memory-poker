@@ -742,6 +742,7 @@ if (typeof document !== 'undefined') {
     destroyPeer();
     G.isHost = false;
     G.hostLeft = false; G.returningToHub = false;
+    resetRoomSetup();
     $('scoreboard').classList.remove('hidden');
     $('party-leaderboard').classList.add('hidden');
     $('role-banner').classList.add('hidden');
@@ -777,21 +778,25 @@ if (typeof document !== 'undefined') {
     });
   }
   function partyShowError(msg) {
+    $('party-join-status').classList.add('hidden');
     const el = $('party-error');
     el.textContent = msg; el.classList.remove('hidden');
   }
   function renderPartyLobby() {
-    const ul = $('party-guest-list'); if (!ul) return;
+    updateSetupControls();
+    const ul = $('party-guest-list');
     ul.innerHTML = '';
     const guests = (G.party && G.party.guests) || [];
-    if (!guests.length) { ul.innerHTML = '<li class="hint">Ninguém entrou ainda.</li>'; return; }
+    if (!guests.length) ul.innerHTML = '<li class="hint">Ninguém entrou ainda.</li>';
     guests.forEach(g => {
       const li = document.createElement('li');
       li.textContent = `✅ ${g.name}${g.disconnected ? ' (desconectou)' : ''}`;
       ul.appendChild(li);
     });
-    const st = $('party-status');
-    if (st) st.textContent = `${guests.length} jogador(es) na sala. Configure e toque em “Começar o jogo”.`;
+    if ($('btn-party-invite').disabled) return;
+    $('party-status').textContent = hasEnoughPartyPlayers()
+      ? 'Tudo pronto. Toque em “Começar o jogo” quando todos estiverem de olho nesta tela.'
+      : 'Envie o convite e aguarde. São necessárias pelo menos duas pessoas jogando.';
   }
   function partyCreateHost(attempt) {
     if (!peerAvailable()) { partyShowError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
@@ -807,7 +812,8 @@ if (typeof document !== 'undefined') {
     };
     G.roomCode = code; G.isHost = true; G.partyConns = {};
     G.players = cfg.hostPlays ? [{ id: 'host', name: myName, score: 0, isHost: true }] : [];
-    $('party-room-code').textContent = code;
+    $('party-room-code').textContent = '----';
+    $('btn-party-invite').disabled = true;
     $('party-host-info').classList.remove('hidden');
     $('party-join-info').classList.add('hidden');
     $('party-config').classList.remove('hidden');
@@ -816,7 +822,11 @@ if (typeof document !== 'undefined') {
     try {
       G.peer = new Peer('memorypoker-local-' + code);
     } catch (e) { partyShowError('Não foi possível criar a sala. Verifique a internet e tente de novo.'); return; }
-    G.peer.on('open', () => { $('party-status').textContent = `Sala ${code} criada. Compartilhe o código e aguarde…`; renderPartyLobby(); });
+    G.peer.on('open', () => {
+      $('party-room-code').textContent = code;
+      $('btn-party-invite').disabled = false;
+      renderPartyLobby();
+    });
     G.peer.on('connection', (conn) => {
       conn.on('data', (msg) => partyHostOnData(conn, msg));
       conn.on('close', () => partyGuestDisconnected(conn));
@@ -859,9 +869,7 @@ if (typeof document !== 'undefined') {
           sendPeer({ type: 'party-hello', id: myId, name: myName });
           // A tela de espera aparece quando a conexão abre — não por
           // tempo fixo, que podia não aparecer nunca.
-          $('wait-code').textContent = G.party.code;
-          $('wait-name').textContent = G.party.myName;
-          showScreen('wait');
+          waitForHost(code, myName, 'party');
         });
         G.conn.on('data', (msg) => partyGuestOnData(msg));
         G.conn.on('close', () => {
@@ -874,7 +882,7 @@ if (typeof document !== 'undefined') {
         });
         G.conn.on('error', () => partyShowError('Erro ao entrar na sala. Confira o código ou peça ao anfitrião para recriar a sala.'));
       });
-      G.peer.on('error', (err) => partyShowError('Não foi possível entrar na sala (' + (err && err.type ? err.type : 'conexão') + '). Confira o código.'));
+      G.peer.on('error', () => partyShowError('Não foi possível entrar. Confira os quatro dígitos e se o anfitrião criou a sala em “Juntos no mesmo local”.'));
     } catch (e) { partyShowError('Não foi possível entrar na sala. Verifique a internet e tente de novo.'); }
   }
   function partyHostOnData(conn, msg) {
@@ -1178,7 +1186,7 @@ if (typeof document !== 'undefined') {
         G.party.scoring = msg.config.scoring;
         G.party.hostPlays = msg.config.hostPlays;
       }
-      $('wait-status').textContent = `${G.players.length} jogador(es) na sala. Aguardando o anfitrião iniciar…`;
+      $('wait-status').textContent = G.players.length === 1 ? '1 pessoa na sala.' : `${G.players.length} pessoas na sala.`;
       renderLeaderboard();
       return;
     }
@@ -1256,6 +1264,8 @@ if (typeof document !== 'undefined') {
 
   /* ---------- Online (PeerJS, best-effort) ---------- */
   function showOnlineError(msg) {
+    if (G.phase === 'setup' && !$('screen-wait').classList.contains('hidden')) showScreen('setup');
+    $('online-join-status').classList.add('hidden');
     const el = $('online-error');
     el.textContent = msg; el.classList.remove('hidden');
   }
@@ -1292,14 +1302,15 @@ if (typeof document !== 'undefined') {
   function setupConn() {
     G.conn.on('open', () => {
       G.onlineReady = true;
-      $('online-status').textContent = '✅ Conectado! O anfitrião pode iniciar o jogo.';
-      toast('Outro jogador conectado!');
+      updateSetupControls();
     });
     G.conn.on('data', onPeerData);
     G.conn.on('close', () => {
       if (G.ignoreConnClose) return;
       G.onlineReady = false;
       if (!G.isHost) G.hostLeft = true;
+      if (G.phase === 'setup') showScreen('setup');
+      updateSetupControls();
       showOnlineError(G.isHost
         ? 'O outro jogador desconectou. Você pode continuar no modo local.'
         : 'O anfitrião desconectou. A sala foi encerrada.');
@@ -1332,13 +1343,19 @@ if (typeof document !== 'undefined') {
     attempt = attempt || 0;
     destroyPeer(); // criar duas vezes não pode vazar o Peer anterior
     G.roomCode = genCode(); G.isHost = true;
-    $('room-code').textContent = G.roomCode;
+    $('room-code').textContent = '----';
+    $('btn-online-invite').disabled = true;
     $('host-info').classList.remove('hidden');
     $('online-status').textContent = 'Criando sala…';
+    updateSetupControls();
     try {
       G.peer = new Peer('memorypoker-' + G.roomCode);
     } catch (e) { showOnlineError('Não foi possível criar a sala. Verifique a internet e tente de novo.'); return; }
-    G.peer.on('open', () => { $('online-status').textContent = `Sala ${G.roomCode} criada. Compartilhe o código e aguarde…`; });
+    G.peer.on('open', () => {
+      $('room-code').textContent = G.roomCode;
+      $('btn-online-invite').disabled = false;
+      $('online-status').textContent = 'Sala criada. Compartilhe o convite e aguarde a outra pessoa entrar.';
+    });
     G.peer.on('connection', (conn) => { G.conn = conn; setupConn(); });
     G.peer.on('error', (err) => {
       // Código já em uso (só 10.000 códigos): tenta outro, sem assustar.
@@ -1357,15 +1374,21 @@ if (typeof document !== 'undefined') {
     destroyPeer(); // entrar duas vezes não pode vazar o Peer anterior
     G.roomCode = code; G.isHost = false;
     G.hostLeft = false; G.returningToHub = false;
-    $('online-status').textContent = 'Conectando à sala…';
+    $('online-error').classList.add('hidden');
+    $('online-join-status').textContent = 'Conectando à sala…';
+    $('online-join-status').classList.remove('hidden');
     try {
       G.peer = new Peer();
       G.peer.on('open', () => {
         G.conn = G.peer.connect('memorypoker-' + code, { reliable: true });
         setupConn();
-        G.conn.on('open', () => sendPeer({ type: 'hello', name: ($('name-p1').value || 'Jogador 2').trim() }));
+        G.conn.on('open', () => {
+          const name = $('name-p1').value.trim() || 'Jogador 2';
+          sendPeer({ type: 'hello', name });
+          waitForHost(code, name, 'online');
+        });
       });
-      G.peer.on('error', (err) => showOnlineError('Não foi possível entrar na sala (' + (err && err.type ? err.type : 'conexão') + '). Confira o código ou peça ao anfitrião para recriar a sala.'));
+      G.peer.on('error', () => showOnlineError('Não foi possível entrar. Confira os quatro dígitos e se o anfitrião criou a sala em “À distância”.'));
     } catch (e) { showOnlineError('Não foi possível entrar na sala. Verifique a internet e tente de novo.'); }
   }
   function onPeerData(msg) {
@@ -1373,7 +1396,7 @@ if (typeof document !== 'undefined') {
     if (msg.type === 'hello') {
       G.players[1] = { name: msg.name || 'Jogador 2', score: 0 };
       $('name-p2').value = G.players[1].name;
-      $('online-status').textContent = `✅ ${G.players[1].name} entrou na sala!`;
+      $('online-status').textContent = `${G.players[1].name} entrou. Toque em “Começar o jogo” quando estiverem prontos.`;
       return;
     }
     if (msg.type === 'start-round') {
@@ -1448,60 +1471,126 @@ if (typeof document !== 'undefined') {
     const el = $(id); if (el) el.addEventListener('input', updateTimersNote);
   });
 
-  function updateDeckPicker() {
+  function hasEnoughPartyPlayers() {
+    return !!G.party && G.party.role === 'host' &&
+      G.party.guests.length + Number($('cfg-host-plays').checked) >= 2;
+  }
+
+  function updateSetupControls() {
     const mode = $('mode').value;
-    const joining = (mode === 'party' && !$('party-join-info').classList.contains('hidden')) ||
-      (mode === 'online' && !$('join-info').classList.contains('hidden'));
+    const inRoomMode = mode === 'party' || mode === 'online';
+    const hosting = inRoomMode && !$(mode === 'party' ? 'party-host-info' : 'host-info').classList.contains('hidden');
+    const options = $('match-options');
+    const start = $('btn-start');
+    options.classList.toggle('hidden', inRoomMode && !hosting);
+    if (hosting && options.firstElementChild !== start) options.prepend(start);
+    if (!hosting && options.lastElementChild !== start) options.append(start);
+    start.disabled = hosting && (mode === 'party' ? !hasEnoughPartyPlayers() : !G.onlineReady);
     const style = normalizeDeckStyle($('deck-style').value);
-    $('deck-style-field').classList.toggle('hidden', joining);
-    $('deck-host-note').classList.toggle('hidden', mode !== 'online' && mode !== 'party');
+    $('deck-host-note').classList.toggle('hidden', !hosting);
     $('deck-preview').classList.toggle('hidden', style === 'classic');
     if (style !== 'classic') {
       $('deck-preview-diamonds').src = deckImage(style, 'diamonds-7');
       $('deck-preview-clubs').src = deckImage(style, 'clubs-12');
     }
   }
-  $('deck-style').addEventListener('change', updateDeckPicker);
-  $('mode').addEventListener('change', () => {
+
+  function resetRoomSetup() {
+    if (G.peer || G.conn) destroyPeer();
+    G.party = null;
+    G.partyConns = {};
+    G.isHost = false;
+    ['party-host-info', 'host-info', 'party-join-info', 'join-info', 'party-config',
+      'party-error', 'online-error', 'party-join-status', 'online-join-status',
+      'party-invite-link', 'online-invite-link'].forEach(id => $(id).classList.add('hidden'));
+    $('party-config').open = false;
+    $('btn-party-invite').disabled = true;
+    $('btn-online-invite').disabled = true;
+    updateSetupControls();
+  }
+
+  function openJoinPanel(mode) {
+    resetRoomSetup();
+    $(mode === 'party' ? 'party-join-info' : 'join-info').classList.remove('hidden');
+  }
+
+  function waitForHost(code, name, mode) {
+    $('wait-code').textContent = code;
+    $('wait-name').textContent = name;
+    $('wait-guide').textContent = mode === 'party'
+      ? 'Quando o jogo começar, memorize as cartas na tela principal. Depois, escolha duas letras neste aparelho.'
+      : 'Quando o jogo começar, as cartas vão aparecer aqui. Memorize e faça suas escolhas neste aparelho.';
+    $('wait-status').textContent = '';
+    showScreen('wait');
+  }
+
+  async function copyRoomInvite(mode) {
+    const code = $(mode === 'party' ? 'party-room-code' : 'room-code').textContent;
+    if (!isValidRoomCode(code)) return;
+    const invite = new URL(window.location.href);
+    invite.search = '';
+    invite.hash = '';
+    invite.searchParams.set('modo', mode);
+    invite.searchParams.set('sala', code);
+    try {
+      await navigator.clipboard.writeText(invite.href);
+      toast('Link de convite copiado.');
+    } catch (error) {
+      const field = $(mode === 'party' ? 'party-invite-link' : 'online-invite-link');
+      const input = field.querySelector('input');
+      input.value = invite.href;
+      field.classList.remove('hidden');
+      input.select();
+    }
+  }
+
+  function updateMode() {
     updateTimersNote();
     const m = $('mode').value;
     $('online-box').classList.toggle('hidden', m !== 'online');
     $('party-box').classList.toggle('hidden', m !== 'party');
+    $('room-mode-hint').classList.toggle('hidden', m === 'online' || m === 'party');
     $('field-rounds').classList.toggle('hidden', m === 'party');
-    $('field-p2').classList.toggle('hidden', m === 'solo' || m === 'bot' || m === 'party');
-    $('label-p1').textContent = m === 'solo' ? 'Seu nome' : m === 'online' ? 'Seu nome' : m === 'party' ? 'Seu nome (anfitrião ou convidado)' : 'Jogador 1';
-    $('label-p2').textContent = m === 'online' ? 'Nome do outro jogador' : 'Jogador 2';
+    $('field-p2').classList.toggle('hidden', m !== 'local');
+    $('label-p1').textContent = m === 'local' ? 'Jogador 1' : 'Seu nome';
     $('name-p2').value = m === 'bot' ? 'Robô 🤖' : $('name-p2').value;
-    updateDeckPicker();
+    updateSetupControls();
+  }
+
+  $('deck-style').addEventListener('change', updateSetupControls);
+  $('cfg-host-plays').addEventListener('change', renderPartyLobby);
+  $('mode').addEventListener('change', () => {
+    resetRoomSetup();
+    updateMode();
   });
   $('rounds').addEventListener('change', updateBestOfLine);
   $('btn-party-host').addEventListener('click', () => {
-    $('party-host-info').classList.remove('hidden'); $('party-join-info').classList.add('hidden');
-    updateDeckPicker();
-    $('party-error').classList.add('hidden'); partyCreateHost();
+    resetRoomSetup();
+    partyCreateHost();
   });
   $('btn-party-join-mode').addEventListener('click', () => {
-    $('party-join-info').classList.remove('hidden'); $('party-host-info').classList.add('hidden');
-    updateDeckPicker();
-    $('party-config').classList.add('hidden');
-    $('party-error').classList.add('hidden');
+    openJoinPanel('party');
+    $('party-join-code').focus();
   });
-  $('btn-party-join').addEventListener('click', () => {
+  $('party-join-info').addEventListener('submit', event => {
+    event.preventDefault();
     partyJoinRoom();
-    // A tela de espera aparece quando a conexão abrir (em partyJoinRoom).
   });
   $('btn-wait-quit').addEventListener('click', quitToMenu);
   $('btn-host').addEventListener('click', () => {
-    $('host-info').classList.remove('hidden'); $('join-info').classList.add('hidden');
-    updateDeckPicker();
-    $('online-error').classList.add('hidden'); createHost();
+    resetRoomSetup();
+    createHost();
   });
   $('btn-join-mode').addEventListener('click', () => {
-    $('join-info').classList.remove('hidden'); $('host-info').classList.add('hidden');
-    updateDeckPicker();
-    $('online-error').classList.add('hidden');
+    openJoinPanel('online');
+    $('join-code').focus();
   });
-  $('btn-join').addEventListener('click', joinRoom);
+  $('join-info').addEventListener('submit', event => {
+    event.preventDefault();
+    joinRoom();
+  });
+  $('btn-party-invite').addEventListener('click', () => copyRoomInvite('party'));
+  $('btn-online-invite').addEventListener('click', () => copyRoomInvite('online'));
   $('btn-start').addEventListener('click', startGame);
   $('btn-ready').addEventListener('click', () => {
     if (G.phase !== 'memorize') return;
@@ -1527,9 +1616,17 @@ if (typeof document !== 'undefined') {
   $('btn-new-game').addEventListener('click', () => { G.round = 1; G.players.forEach(p => { p.score = 0; }); G.suddenDeath = false; G.matchOver = false; startGame(); });
   $('btn-quit').addEventListener('click', quitToMenu);
 
-  // Estado inicial
-  $('field-p2').classList.remove('hidden');
-  updateTimersNote();
+  const inviteParams = new URLSearchParams(window.location.search);
+  const inviteMode = inviteParams.get('modo');
+  const inviteCode = inviteParams.get('sala');
+  let inviteForm;
+  if ((inviteMode === 'party' || inviteMode === 'online') && isValidRoomCode(inviteCode)) {
+    $('mode').value = inviteMode;
+    openJoinPanel(inviteMode);
+    inviteForm = $(inviteMode === 'party' ? 'party-join-info' : 'join-info');
+    inviteForm.querySelector('input').value = inviteCode;
+  }
+  updateMode();
   updateBestOfLine();
-  updateDeckPicker();
+  if (inviteForm) inviteForm.scrollIntoView({ block: 'center' });
 }
