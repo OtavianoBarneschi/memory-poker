@@ -50,15 +50,15 @@
         </div>
         <div id="party-host-info" class="hidden">
           <p>Seu código da sala:</p>
-          <div class="room-code" id="party-room-code">------</div>
+          <div class="room-code" id="party-room-code">----</div>
           <p id="party-status" class="status">Aguardando jogadores entrarem…</p>
           <h3>Quem entrou</h3>
           <ul id="party-guest-list" class="history"><li class="hint">Ninguém entrou ainda.</li></ul>
         </div>
         <div id="party-join-info" class="hidden">
           <label class="field">
-            <span>Código da sala (6 letras)</span>
-            <input id="party-join-code" type="text" maxlength="6" placeholder="Ex.: KQJ7XA" autocomplete="off">
+            <span>Código da sala (4 dígitos)</span>
+            <input id="party-join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
           </label>
           <button type="button" id="btn-party-join" class="btn btn-gold">Entrar na sala</button>
         </div>
@@ -92,12 +92,12 @@
         </div>
         <div id="host-info" class="hidden">
           <p>Seu código da sala:</p>
-          <div class="room-code" id="room-code">------</div>
+          <div class="room-code" id="room-code">----</div>
           <p id="online-status" class="status">Aguardando o outro jogador entrar…</p>
         </div>
         <label id="join-info" class="field hidden">
-          <span>Código da sala (6 letras)</span>
-          <input id="join-code" type="text" maxlength="6" placeholder="Ex.: KQJ7XA" autocomplete="off">
+          <span>Código da sala (4 dígitos)</span>
+          <input id="join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
           <button type="button" id="btn-join" class="btn btn-gold">Entrar na sala</button>
         </label>
         <p id="online-error" class="error hidden"></p>
@@ -198,7 +198,7 @@
     <section class="card panel center">
       <div class="big-emoji">⏳</div>
       <h1>Aguardando o anfitrião iniciar</h1>
-      <p>Você entrou na sala <strong id="wait-code">------</strong> como <strong id="wait-name">—</strong>.</p>
+      <p>Você entrou na sala <strong id="wait-code">----</strong> como <strong id="wait-name">—</strong>.</p>
       <p id="wait-status" class="hint">Quando o anfitrião iniciar, as cartas aparecem só na tela principal. Aqui você só escolhe as letras A–P.</p>
       <button id="btn-wait-quit" class="btn btn-outline">Sair da sala</button>
     </section>

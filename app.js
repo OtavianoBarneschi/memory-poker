@@ -186,9 +186,21 @@ function soloPoints(ev) {
   return ev.royal ? 10 : ev.rank; // Royal vale 10; demais valem o nível da mão (1–9)
 }
 
+/* Código da sala: 4 dígitos, só números, zeros à esquerda permitidos.
+   Sempre tratado como string — nunca converter para número, senão "0427"
+   viraria "427" e o código perderia o zero. */
+function genCode() {
+  let c = '';
+  for (let i = 0; i < 4; i++) c += String(Math.floor(Math.random() * 10));
+  return c;
+}
+function isValidRoomCode(code) {
+  return typeof code === 'string' && /^[0-9]{4}$/.test(code);
+}
+
 // Exporta o avaliador para testes em Node (no navegador, module não existe).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { evaluateHand, compareHands, bestPick, botPick, makeDeck, shuffle, soloPoints, smallestPickedRank, comparePartyHands, pointsForPlace, scorePartyRound, DEFAULT_SCORING };
+  module.exports = { evaluateHand, compareHands, bestPick, botPick, makeDeck, shuffle, soloPoints, smallestPickedRank, comparePartyHands, pointsForPlace, scorePartyRound, DEFAULT_SCORING, genCode, isValidRoomCode };
 }
 
 /* ============================================================
@@ -716,7 +728,7 @@ if (typeof document !== 'undefined') {
     $('party-error').classList.add('hidden');
     $('party-status').textContent = 'Criando sala…';
     try {
-      G.peer = new Peer('memorypoker-local-' + code.toLowerCase());
+      G.peer = new Peer('memorypoker-local-' + code);
     } catch (e) { partyShowError('Não foi possível criar a sala. Verifique a internet e tente de novo.'); return; }
     G.peer.on('open', () => { $('party-status').textContent = `Sala ${code} criada. Compartilhe o código e aguarde…`; renderPartyLobby(); });
     G.peer.on('connection', (conn) => {
@@ -729,8 +741,8 @@ if (typeof document !== 'undefined') {
   }
   function partyJoinRoom() {
     if (!peerAvailable()) { partyShowError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
-    const code = ($('party-join-code').value || '').trim().toUpperCase();
-    if (!/^[A-Z]{6}$/.test(code)) { partyShowError('Digite um código válido de 6 letras.'); return; }
+    const code = ($('party-join-code').value || '').trim();
+    if (!isValidRoomCode(code)) { partyShowError('Digite um código válido de 4 dígitos.'); return; }
     const myName = ($('name-p1').value || 'Jogador').trim() || 'Jogador';
     const myId = 'g' + Math.random().toString(36).slice(2, 8);
     G.party = {
@@ -745,7 +757,7 @@ if (typeof document !== 'undefined') {
     try {
       G.peer = new Peer();
       G.peer.on('open', () => {
-        G.conn = G.peer.connect('memorypoker-local-' + code.toLowerCase(), { reliable: true });
+        G.conn = G.peer.connect('memorypoker-local-' + code, { reliable: true });
         G.conn.on('open', () => sendPeer({ type: 'party-hello', id: myId, name: myName }));
         G.conn.on('data', (msg) => partyGuestOnData(msg));
         G.conn.on('close', () => {
@@ -1121,12 +1133,6 @@ if (typeof document !== 'undefined') {
     el.textContent = msg; el.classList.remove('hidden');
   }
   function peerAvailable() { return typeof Peer !== 'undefined'; }
-  function genCode() {
-    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    let c = '';
-    for (let i = 0; i < 6; i++) c += letters[Math.floor(Math.random() * letters.length)];
-    return c;
-  }
   function sendPeer(msg) {
     if (G.conn && G.conn.open) { try { G.conn.send(msg); } catch (e) { /* conexão caiu */ } }
   }
@@ -1151,7 +1157,7 @@ if (typeof document !== 'undefined') {
     $('host-info').classList.remove('hidden');
     $('online-status').textContent = 'Criando sala…';
     try {
-      G.peer = new Peer('memorypoker-' + G.roomCode.toLowerCase());
+      G.peer = new Peer('memorypoker-' + G.roomCode);
     } catch (e) { showOnlineError('Não foi possível criar a sala. Verifique a internet e tente de novo.'); return; }
     G.peer.on('open', () => { $('online-status').textContent = `Sala ${G.roomCode} criada. Compartilhe o código e aguarde…`; });
     G.peer.on('connection', (conn) => { G.conn = conn; setupConn(); });
@@ -1159,14 +1165,14 @@ if (typeof document !== 'undefined') {
   }
   function joinRoom() {
     if (!peerAvailable()) { showOnlineError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
-    const code = ($('join-code').value || '').trim().toUpperCase();
-    if (!/^[A-Z]{6}$/.test(code)) { showOnlineError('Digite um código válido de 6 letras.'); return; }
+    const code = ($('join-code').value || '').trim();
+    if (!isValidRoomCode(code)) { showOnlineError('Digite um código válido de 4 dígitos.'); return; }
     G.roomCode = code; G.isHost = false;
     $('online-status').textContent = 'Conectando à sala…';
     try {
       G.peer = new Peer();
       G.peer.on('open', () => {
-        G.conn = G.peer.connect('memorypoker-' + code.toLowerCase(), { reliable: true });
+        G.conn = G.peer.connect('memorypoker-' + code, { reliable: true });
         setupConn();
         G.conn.on('open', () => sendPeer({ type: 'hello', name: ($('name-p1').value || 'Jogador 2').trim() }));
       });

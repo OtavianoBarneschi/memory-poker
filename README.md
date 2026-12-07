@@ -36,14 +36,14 @@ Desempates: cartas mais altas, depois os kickers. **A-2-3-4-5 é um straight vá
 | Modo | Como funciona |
 |---|---|
 | 👥 **Com amigos no mesmo aparelho** | 2 jogadores. Tela de “passe o aparelho” entre as escolhas, para o Jogador 2 não ver as cartas do Jogador 1. |
-| 🏠 **Jogar local (tela principal + celulares)** | Um celular é a **tela principal** (onde todos memorizam). Os outros entram com um código de 6 letras e são só **controles**: veem as comunitárias e as letras A–P, nunca o tabuleiro. Pontuação por colocação, configurável. Ver seção abaixo. |
+| 🏠 **Jogar local (tela principal + celulares)** | Um celular é a **tela principal** (onde todos memorizam). Os outros entram com um código de 4 dígitos e são só **controles**: veem as comunitárias e as letras A–P, nunca o tabuleiro. Pontuação por colocação, configurável. Ver seção abaixo. |
 | 🤖 **Contra o robô** | O robô tem memória imperfeita: acerta a melhor escolha em ~70% das vezes; no resto, escolhe uma jogada plausível ou aleatória. |
 | 🎯 **Solo / Treino** | 1 jogador. Pontos pela força da mão (Carta Alta = 1 … Straight Flush = 9, Royal Flush = 10). |
-| 🌐 **Online com código** | Anfitrião cria uma sala com código de 6 letras; o convidado entra com o código. O anfitrião sincroniza tabuleiro, comunitárias, escolhas e resultado. Requer internet (PeerJS). Se a conexão falhar, o jogo mostra o erro e sugere o modo no mesmo aparelho. |
+| 🌐 **Online com código** | Anfitrião cria uma sala com código de 4 dígitos; o convidado entra com o código. O anfitrião sincroniza tabuleiro, comunitárias, escolhas e resultado. Requer internet (PeerJS). Se a conexão falhar, o jogo mostra o erro e sugere o modo no mesmo aparelho. |
 
 ### 🏠 Jogar local — como funciona
 
-1. No celular principal, escolha **“Jogar local”** e toque em **“Criar sala local”**. Um código de 6 letras aparece.
+1. No celular principal, escolha **“Jogar local”** e toque em **“Criar sala local”**. Um código de 4 dígitos aparece (só números, ex.: 0427).
 2. Nos outros celulares, escolha **“Jogar local” → “Entrar com código”**, digite o código e um nome. Eles ficam na tela **“Aguardando o anfitrião iniciar”**.
 3. O anfitrião configura a partida **antes de começar** e toca em **“Começar o jogo”**:
    - **Memorização:** 5–60 s (padrão 20 s)
