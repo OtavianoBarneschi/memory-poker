@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Poker da Memória — Jogo do Diabo</title>
+<meta name="description" content="Poker da Memória, o jogo do reality Jogo do Diabo (The Devil's Plan) 3ª temporada. Memorize 16 cartas, escolha 2 e monte a melhor mão de pôquer.">
+<link rel="stylesheet" href="styles.css">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="logo">🃏 <span>Poker da Memória</span></div>
+    <div class="subtitle">Inspirado em <em>Jogo do Diabo</em> — 3ª temporada</div>
+  </header>
+
+  <!-- ============ SETUP ============ -->
+  <main id="screen-setup" class="screen">
+    <section class="card panel">
+      <h1>Como jogar</h1>
+      <ol class="howto">
+        <li><strong>Memorize</strong> as 16 cartas por 20 segundos.</li>
+        <li>Elas viram para baixo (A–P) e <strong>3 cartas comunitárias</strong> aparecem.</li>
+        <li>Escolha <strong>2 cartas de memória</strong> em até 60 segundos para formar a melhor mão de 5 cartas.</li>
+        <li>Quem tiver a <strong>melhor mão de pôquer</strong> vence a rodada. Melhor de 5 rodadas vence o jogo.</li>
+      </ol>
+      <p class="hint">Os dois jogadores podem escolher as mesmas cartas. Quem não escolher 2 cartas no tempo perde a rodada.</p>
+    </section>
+
+    <section class="card panel">
+      <h2>Configurar partida</h2>
+
+      <label class="field">
+        <span>Modo de jogo</span>
+        <select id="mode">
+          <option value="local">👥 Com amigos no mesmo aparelho (2 jogadores)</option>
+          <option value="bot">🤖 Contra o robô</option>
+          <option value="solo">🎯 Solo / Treino</option>
+          <option value="online">🌐 Online com código</option>
+        </select>
+      </label>
+
+      <div id="online-box" class="online-box hidden">
+        <div class="online-row">
+          <button type="button" id="btn-host" class="btn btn-gold">Criar sala (sou o anfitrião)</button>
+          <button type="button" id="btn-join-mode" class="btn btn-outline">Entrar com código</button>
+        </div>
+        <div id="host-info" class="hidden">
+          <p>Seu código da sala:</p>
+          <div class="room-code" id="room-code">------</div>
+          <p id="online-status" class="status">Aguardando o outro jogador entrar…</p>
+        </div>
+        <label id="join-info" class="field hidden">
+          <span>Código da sala (6 letras)</span>
+          <input id="join-code" type="text" maxlength="6" placeholder="Ex.: KQJ7XA" autocomplete="off">
+          <button type="button" id="btn-join" class="btn btn-gold">Entrar na sala</button>
+        </label>
+        <p id="online-error" class="error hidden"></p>
+      </div>
+
+      <div class="names">
+        <label class="field">
+          <span id="label-p1">Jogador 1</span>
+          <input id="name-p1" type="text" maxlength="20" value="Jogador 1" autocomplete="off">
+        </label>
+        <label class="field" id="field-p2">
+          <span id="label-p2">Jogador 2</span>
+          <input id="name-p2" type="text" maxlength="20" value="Jogador 2" autocomplete="off">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Rodadas da partida</span>
+        <select id="rounds">
+          <option value="3">3 rodadas</option>
+          <option value="5" selected>5 rodadas (padrão)</option>
+          <option value="7">7 rodadas</option>
+        </select>
+      </label>
+
+      <p class="timers-note">⏱️ Memorização: 20 s &nbsp;•&nbsp; Escolha: 60 s por jogador</p>
+      <button id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
+    </section>
+  </main>
+
+  <!-- ============ GAME ============ -->
+  <main id="screen-game" class="screen hidden">
+    <section class="scoreboard card">
+      <div class="score" id="score-p1"><span class="sname">Jogador 1</span><span class="snum">0</span></div>
+      <div class="round-info">
+        <div id="round-label">Rodada 1 de 5</div>
+        <div id="phase-label" class="phase">Memorize as cartas!</div>
+      </div>
+      <div class="score" id="score-p2"><span class="sname">Jogador 2</span><span class="snum">0</span></div>
+    </section>
+
+    <div id="timer-bar" class="timer-bar"><div id="timer-fill"></div><span id="timer-text">20</span></div>
+
+    <section class="card">
+      <h2 class="section-title">Cartas comunitárias</h2>
+      <div id="community" class="community">
+        <div class="card-slot empty">?</div>
+        <div class="card-slot empty">?</div>
+        <div class="card-slot empty">?</div>
+      </div>
+      <p id="community-hint" class="hint center">As cartas comunitárias aparecem depois da memorização.</p>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title"><span id="board-title">Tabuleiro — memorize!</span></h2>
+      <div id="board" class="board"></div>
+      <p id="board-hint" class="hint center">Toque em “Já memorizei” quando estiver pronto.</p>
+    </section>
+
+    <div class="actions">
+      <button id="btn-ready" class="btn btn-gold btn-big">✓ Já memorizei</button>
+      <button id="btn-confirm-pick" class="btn btn-gold btn-big hidden">Confirmar minhas 2 cartas</button>
+      <button id="btn-next-round" class="btn btn-gold btn-big hidden">➜ Próxima rodada</button>
+      <button id="btn-new-game" class="btn btn-outline hidden">↺ Novo jogo</button>
+      <button id="btn-quit" class="btn btn-outline btn-small">Sair para o menu</button>
+    </div>
+
+    <section id="reveal" class="card hidden">
+      <h2 id="winner-banner" class="winner">—</h2>
+      <div id="reveal-hands"></div>
+    </section>
+
+    <section class="card">
+      <h2 class="section-title">Histórico de rodadas</h2>
+      <ul id="history" class="history"><li class="hint">Nenhuma rodada concluída ainda.</li></ul>
+    </section>
+  </main>
+
+  <!-- ============ INTERSTITIAL (pass the device) ============ -->
+  <main id="screen-hide" class="screen hidden">
+    <section class="card panel center">
+      <div class="big-emoji">🙈</div>
+      <h1 id="hide-title">Passe o aparelho</h1>
+      <p id="hide-text">Agora é a vez de outro jogador escolher. Não deixe ele ver suas cartas.</p>
+      <button id="btn-hide-ready" class="btn btn-gold btn-big">Estou pronto — mostrar o tabuleiro</button>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Jogo para fãs, sem vínculo com a Netflix. As cartas usam apenas texto (♠ ♥ ♦ ♣).
+  </footer>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="app.js"></script>
+</body>
+</html>
