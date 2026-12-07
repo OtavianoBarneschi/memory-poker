@@ -23,8 +23,8 @@
         <li>Cada jogador começa com o <strong>mesmo tempo</strong> (2:00 ou 5:00).</li>
         <li>São <strong>9 ou 13 leilões</strong>. Cada um vale uma pedra: <strong>1 ponto</strong>, toda 3ª pedra vale <strong>2</strong> e a última vale <strong>3</strong>.</li>
         <li>Cada leilão começa com <strong>5 s de contagem</strong>: segure o botão para entrar. Solte durante a contagem para ficar de fora <strong>sem gastar nada</strong>.</li>
-        <li>Depois, <strong>segure o botão</strong>: seu tempo corre enquanto você segura. O quadro mostra só o tempo do leilão — <strong>nunca quem está segurando</strong>.</li>
-        <li>Quem segurar <strong>por último</strong> leva a pedra. Quem soltar <strong>perde o tempo que segurou</strong>.</li>
+        <li>Depois, <strong>segure o botão</strong>: seu tempo corre enquanto você segura. O quadro mostra o tempo do leilão e o <strong>seu tempo restante</strong> — <strong>nunca quem está segurando</strong>.</li>
+        <li>Quem segurar <strong>por último</strong> leva a pedra. O leilão termina <strong>0,1 s depois</strong> que fica um só segurando — o vencedor paga só até esse instante. Quem soltar <strong>perde o tempo que segurou</strong>.</li>
         <li>Se os dois últimos soltarem com <strong>0,1 s de diferença</strong>, o leilão é <strong>anulado</strong>.</li>
         <li>Se o seu tempo <strong>zerar</strong>, seu botão é empurrado para fora.</li>
         <li><strong>Regra da casa:</strong> com 2 ou mais apostando, quem soltar <strong>primeiro</strong> leva uma pedra <strong>−1</strong>. Empate no primeiro a soltar: ninguém leva.</li>
@@ -88,13 +88,15 @@
         <button id="btn-howto" type="button" class="btn btn-outline btn-small">Como jogar</button>
       </div>
       <div id="score-rows"></div>
-      <p id="time-note" class="hint">Os tempos restantes ficam escondidos durante a contagem e o leilão. Entre os leilões, eles voltam a aparecer.</p>
+      <p id="time-note" class="hint">Durante a contagem e o leilão, o placar esconde os tempos — o seu tempo restante continua visível abaixo do relógio (no modo local, abaixo do seu botão). Entre os leilões, todos voltam a aparecer.</p>
     </section>
 
     <section class="card auction-card">
       <div id="stone-now" class="stone-now">💎 Pedra vale <strong>1 ponto</strong></div>
+      <div id="timer-label" class="timer-label">Contagem para entrar</div>
       <div id="big-timer" class="big-timer">5</div>
       <div id="phase-text" class="phase">Segure o botão para entrar no leilão.</div>
+      <div id="my-time" class="my-time hidden"></div>
       <div id="stones-strip" class="stones" aria-label="Pedras da partida"></div>
     </section>
 
@@ -140,8 +142,8 @@
     <h2>Como jogar</h2>
     <ol class="howto">
       <li>Segure o botão para entrar no leilão durante a contagem de 5 s. Solte para ficar de fora sem gastar nada.</li>
-      <li>Depois, segure: seu tempo corre enquanto você segura. O quadro mostra só o tempo do leilão, nunca quem está segurando.</li>
-      <li>Quem segurar por último leva a pedra. Quem soltar perde o tempo que segurou.</li>
+      <li>Depois, segure: seu tempo corre enquanto você segura. O quadro mostra o tempo do leilão e o seu tempo restante, nunca quem está segurando.</li>
+      <li>Quem segurar por último leva a pedra — o leilão termina 0,1 s depois que fica um só segurando. Quem soltar perde o tempo que segurou.</li>
       <li>Dois últimos soltando com 0,1 s de diferença anulam o leilão.</li>
       <li>Tempo zerado empurra seu botão para fora.</li>
       <li><strong>Regra da casa:</strong> com 2+ apostando, quem soltar primeiro leva −1. Empate: ninguém leva.</li>
@@ -152,6 +154,7 @@
 </div>
 
 <div id="toast" class="toast hidden"></div>
+<script src="../shared/records.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

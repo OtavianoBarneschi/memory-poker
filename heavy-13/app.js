@@ -236,8 +236,8 @@ if (typeof document !== 'undefined') {
     $('players-list').innerHTML = game.players.map(function (p, i) {
       return '<li class="' + (i === 0 ? 'me ' : '') + (p.penalties === best ? 'leader' : '') + '">' +
         '<span class="pname">' + (i === game.startPlayer ? '🟢 ' : '') + p.name +
-        ' <span class="tag">' + (p.isBot ? 'robô' : 'você') + ' • ' + p.cards.length + ' pedras • ' +
-        (p.chips.red + p.chips.green + p.chips.blue + p.chips.rainbow) + ' fichas • ' + p.busts + ' estouros</span></span>' +
+        ' <span class="tag">' + (p.isBot ? 'robô' : 'você') + ' • ' + p.cards.length + ' de 7 pedras • ' +
+        (p.chips.red + p.chips.green + p.chips.blue + p.chips.rainbow) + ' de 7 fichas • ' + p.busts + ' estouros</span></span>' +
         '<span class="ppen">' + p.penalties + ' pts</span></li>';
     }).join('');
   }
@@ -397,7 +397,6 @@ if (typeof document !== 'undefined') {
         ' e ESTOUROU (era ' + res.before + ')! Penalidade +' + res.penalty + '.';
       toast(msg);
       roundEvents.push({ text: msg, bust: true });
-      historyLog.push({ text: 'Rodada ' + game.round + ' — ' + msg, bust: true });
       renderAll(stand);
     } else {
       msg = p.name + ' colocou ' + play.card + ' no ' + STAND_NAMES[stand] + ' (total ' + res.after + ').';
@@ -411,6 +410,13 @@ if (typeof document !== 'undefined') {
   function endRound() {
     phase = 'summary';
     game.players.forEach(function (p) { p.passed = false; });
+    // Histórico: só estouros iam para cá (no doPlace); as colocações
+    // normais ficavam só no resumo da rodada e se perdiam — por isso o
+    // histórico seguia vazio depois da rodada 1. Registra a rodada
+    // inteira ao terminar (o estouro já vem em roundEvents, sem duplicar).
+    roundEvents.forEach(function (e) {
+      historyLog.push({ text: 'Rodada ' + game.round + ' — ' + e.text, bust: !!e.bust });
+    });
     $('place-card').classList.add('hidden');
     $('summary-card').classList.remove('hidden');
     $('summary-title').textContent = 'Fim da rodada ' + game.round + ' de 14';
@@ -439,6 +445,10 @@ if (typeof document !== 'undefined') {
     $('ranking-list').innerHTML = r.map(function (p, i) {
       return '<li>' + (i + 1) + 'º — ' + p.name + ' — ' + p.penalties + ' pts de penalidade (' + p.busts + ' estouros)</li>';
     }).join('');
+    if (typeof window !== 'undefined' && window.DiaboRecords) {
+      var me = game.players[0];
+      window.DiaboRecords.save('heavy-13', { won: w.indexOf(me) >= 0, best: me.penalties, lowerIsBetter: true, label: me.penalties + ' pts de penalidade' });
+    }
     setPhase('Fim da partida');
     renderAll();
   }

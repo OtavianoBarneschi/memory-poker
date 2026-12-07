@@ -21,9 +21,10 @@ function makeEl() {
     style: {}, dataset: {},
     classList: { add: function () {}, remove: function () {}, toggle: function () {} },
     _h: {},
-    addEventListener: function (type, fn) {
-      (el._h[type] = el._h[type] || []).push(fn);
-    },
+    // Um botão recriado via innerHTML (ex.: #btn-next-round) ganha um
+    // listener novo e o antigo morre com o nó antigo: aqui o elemento
+    // falso persiste, então o listener mais recente substitui o anterior.
+    addEventListener: function (type, fn) { el._h[type] = [fn]; },
     click: function (ev) {
       (el._h.click || []).forEach(function (fn) { fn.call(el, ev || {}); });
     }
@@ -62,6 +63,50 @@ async function waitFor(fn, timeoutMs) {
   }
   return fn();
 }
+function actionsHTML() { return els['#actions'].innerHTML; }
+// Age na fase de apostas até ela terminar: enquanto a fase for de
+// aposta, espera os botões aparecerem e clica check (vira call se
+// houver aposta a pagar). Um robô pode aumentar depois da sua vez,
+// então pode ser preciso agir mais de uma vez — clicar uma só vez
+// deixava o teste preso na 1ª aposta (falso "travamento").
+// Só retorna depois de ter visto a fase de aposta começar: chamada
+// logo após o STAY, a fase ainda é HIT (robôs terminando) e a 2ª
+// aposta só começa depois.
+async function playBettingPhase(timeoutMs) {
+  var start = Date.now();
+  var clicks = 0, sawBetting = false;
+  while (Date.now() - start < timeoutMs) {
+    var ph = phaseText();
+    if (ph.indexOf('aposta') !== -1) {
+      sawBetting = true;
+      if (actionsHTML().length > 0) {
+        clickAction('check');
+        if (++clicks > 20) return false;
+      }
+    } else if (sawBetting || ph.indexOf('Showdown') === 0) {
+      return true;
+    }
+    await sleep(250);
+  }
+  return false;
+}
+// Leva a rodada até a fase HIT (se a rodada terminar por desistência
+// geral, começa outra e tenta de novo).
+async function reachHitPhase() {
+  for (var attempt = 0; attempt < 3; attempt++) {
+    if (!await playBettingPhase(20000)) return false;
+    if (phaseText().indexOf('Hit ou Stay') === 0) return true;
+    // Rodada terminou por fold: próxima rodada.
+    var nxt = els['#btn-next-round'];
+    if (!nxt) return false;
+    nxt.click();
+    await sleep(300);
+    var revealed = await waitFor(function () { return phaseText().indexOf('Revele') === 0; }, 5000);
+    if (!revealed) return false;
+    clickReveal(1);
+  }
+  return phaseText().indexOf('Hit ou Stay') === 0;
+}
 
 (async function () {
   // 1. Começa a partida e revela a carta.
@@ -84,11 +129,9 @@ async function waitFor(fn, timeoutMs) {
 
   // 3. Leva a partida até a fase HIT e sai DURANTE o sleep de um robô.
   // (Na 1ª aposta os robôs agem antes do humano: o dealer é o seat 0.)
-  await waitFor(function () { return els['#actions'].innerHTML.length > 0; }, 8000);
-  check('vez do humano chega na 1ª aposta', els['#actions'].innerHTML.length > 0);
-  clickAction('check');
-  await waitFor(function () { return phaseText().indexOf('Hit ou Stay') === 0; }, 8000);
-  check('partida avança para HIT após a 1ª aposta', phaseText().indexOf('Hit ou Stay') === 0, phaseText());
+  await waitFor(function () { return actionsHTML().length > 0; }, 8000);
+  check('vez do humano chega na 1ª aposta', actionsHTML().length > 0);
+  check('partida avança para HIT após a 1ª aposta', await reachHitPhase(), phaseText());
   await sleep(1200); // robôs pedindo carta — o loop está num sleep(750)
   els['#btn-quit'].click();
   els['#btn-start'].click();
@@ -102,11 +145,27 @@ async function waitFor(fn, timeoutMs) {
     phaseText() + ' | ' + logHTML());
 
   // 4. A partida nova continua jogável: humano age e o jogo avança.
-  await waitFor(function () { return els['#actions'].innerHTML.length > 0; }, 8000);
-  clickAction('check');
-  await waitFor(function () { return phaseText().indexOf('Hit ou Stay') === 0; }, 8000);
+  await waitFor(function () { return actionsHTML().length > 0; }, 8000);
   check('partida nova avança para HIT após o recomeço',
-    phaseText().indexOf('Hit ou Stay') === 0, phaseText());
+    await reachHitPhase(), phaseText());
+
+  // 5. Rodada inteira até o fim: fica no HIT, age na 2ª aposta e a
+  // rodada tem que chegar ao showdown com o botão "Próxima rodada".
+  // (Regressão do loop HIT: a rodada 1 nunca terminava.)
+  await waitFor(function () { return actionsHTML().indexOf('STAY') !== -1; }, 15000);
+  check('vez do humano chega no HIT', actionsHTML().indexOf('STAY') !== -1);
+  clickAction('stay');
+  check('2ª aposta termina', await playBettingPhase(20000), phaseText());
+  var showdownOk = await waitFor(function () {
+    return els['#result'].innerHTML.indexOf('btn-next-round') !== -1;
+  }, 20000);
+  check('showdown mostra o vencedor e o botão "Próxima rodada"',
+    showdownOk, els['#result'].innerHTML.slice(0, 120));
+  // O botão funciona: começa a próxima rodada.
+  els['#btn-next-round'].click();
+  await sleep(300);
+  check('botão "Próxima rodada" começa a rodada seguinte',
+    phaseText().indexOf('Revele') === 0, phaseText());
   check('nenhuma rejeição/exceção não tratada', unhandled.length === 0, unhandled.join(' | '));
 
   console.log(fails === 0 && unhandled.length === 0

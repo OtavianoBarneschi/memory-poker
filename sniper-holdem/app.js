@@ -534,6 +534,7 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- rodada ---------- */
   function nextRound() {
     $('showdown-card').classList.add('hidden');
+    $('action-card').classList.remove('hidden'); // reaparece após o showdown
     var act = activePlayers();
     if (act.length < 2) { endMatch(); return; }
     G.round++;
@@ -841,8 +842,10 @@ if (typeof document !== 'undefined') (function () {
     $('showdown-result').innerHTML =
       '<div class="winner-banner">' + esc(winNames) + ' venceu a rodada!</div>' + rows;
     $('showdown-card').classList.remove('hidden');
-    $('action-area').innerHTML = '<p class="turn-note">Confira as mãos reveladas e avance para a próxima rodada.</p>';
-    $('action-title').textContent = 'Showdown';
+    // O card de ação ficava com o mesmo título "Showdown" e só com uma
+    // nota — um painel vazio duplicado. Esconde-o: o resultado mora no
+    // card de showdown. nextRound() mostra-o de novo.
+    $('action-card').classList.add('hidden');
   }
 
   /* ---------- fim da rodada / partida ---------- */
@@ -910,6 +913,13 @@ if (typeof document !== 'undefined') (function () {
       return '<div class="showdown-row"><span>' + esc(p.name) + '</span><span>' + status + '</span></div>';
     }).join('');
     $('end-standings').innerHTML = '<h2 class="section-title">Classificação final</h2>' + rows;
+    if (!G._recordSaved) {
+      G._recordSaved = true;
+      if (typeof window !== 'undefined' && window.DiaboRecords) {
+        var me = G.players[0];
+        window.DiaboRecords.save('sniper-holdem', { won: !!end.win, best: me.chips, label: me.chips + ' fichas' });
+      }
+    }
     show('screen-end');
   }
 

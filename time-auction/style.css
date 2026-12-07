@@ -93,7 +93,7 @@ h2 { font-size: 1.1rem; }
 
 .btn {
   font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid transparent;
-  padding: 11px 16px; font-weight: 700; color: var(--text); background: #223028;
+  padding: 11px 16px; min-height: 44px; font-weight: 700; color: var(--text); background: #223028;
   text-decoration: none; display: inline-block; text-align: center;
 }
 .btn-gold { background: linear-gradient(180deg, #f0cd6e, #c79a2e); color: #241a05; }
@@ -129,6 +129,18 @@ h2 { font-size: 1.1rem; }
   text-shadow: 0 0 24px rgba(232, 193, 90, .35);
 }
 .big-timer.small { font-size: 2.6rem; }
+.timer-label {
+  font-size: .78rem; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--muted); margin-top: 8px;
+}
+.my-time {
+  font-size: 1.05rem; font-weight: 700; color: var(--gold);
+  font-variant-numeric: tabular-nums; margin-top: 6px;
+}
+.hp-time {
+  text-align: center; font-size: .85rem; color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .phase { color: var(--muted); min-height: 1.4em; }
 .auction-card .stones { justify-content: center; }
 

@@ -54,6 +54,7 @@ body {
   display: inline-block;
   border: none; border-radius: 10px;
   padding: 12px 18px;
+  min-height: 44px;
   font-size: 1rem; font-weight: 700;
   cursor: pointer; text-align: center; text-decoration: none;
   color: var(--text);

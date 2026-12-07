@@ -68,6 +68,7 @@ body {
   border: none;
   border-radius: 10px;
   padding: 11px 16px;
+  min-height: 44px;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -131,7 +132,9 @@ body {
   box-shadow: 0 3px 8px rgba(0,0,0,.45);
 }
 .pcard .num { font-size: 24px; line-height: 1; }
-.pcard .sub { font-size: 9px; letter-spacing: 1px; color: #6b6252; margin-top: 2px; }
+/* "SNIPER" tem 6 letras: a 9px + 1px de espaçamento não cabia na carta
+   pequena (34px) e era cortado na base. Encolhe o rótulo para caber. */
+.pcard .sub { font-size: 8px; letter-spacing: .5px; color: #6b6252; margin-top: 2px; line-height: 1.2; white-space: nowrap; }
 .pcard.back {
   background: repeating-linear-gradient(45deg, #7a1f2b 0 8px, #9c2b38 8px 16px);
   color: #f5d76e;
@@ -140,6 +143,7 @@ body {
 .pcard.back .num { font-size: 20px; }
 .pcard.mini { width: 34px; height: 46px; }
 .pcard.mini .num { font-size: 18px; }
+.pcard.mini .sub { font-size: 7px; letter-spacing: 0; margin-top: 1px; }
 .pcard.empty { background: transparent; border: 2px dashed #3d5a4a; color: var(--muted); box-shadow: none; }
 
 .hand-label { font-size: 17px; font-weight: 800; color: var(--gold-2); text-align: center; margin: 10px 0 0; }

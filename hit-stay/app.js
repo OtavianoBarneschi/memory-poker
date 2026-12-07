@@ -22,6 +22,12 @@ var DECK_COUNTS = { '-1': 7, '1': 7, '2': 6, '3': 5, '4': 4, '5': 3, '6': 2, '7'
 var NUM_PLAYERS = 5;
 var START_CHIPS = 30;
 var BOT_NAMES = ['Robô Ana', 'Robô Beto', 'Robô Cleo', 'Robô Davi'];
+// Trava de segurança: nenhum robô pode pedir mais que N cartas por
+// rodada. Sem ela, um robô estourado podia queimar o baralho inteiro
+// (20+ HITs) e a rodada travava ~20 s com totais absurdos. O jogo
+// legítimo quase nunca passa de 5 HITs por robô/rodada (medido em
+// 100 partidas simuladas: máx. 11, e só 0,4% passam de 8).
+var MAX_BOT_HITS_PER_ROUND = 8;
 
 /* ---------------- Baralho ---------------- */
 function buildDeck() {
@@ -100,7 +106,8 @@ function newMatch(playerName) {
     players: players, round: 0, dealer: NUM_PLAYERS - 1,
     pot: 0, ante: 0, limit: 0, deck: [], phase: 'idle',
     turnIdx: 0, currentBet: 0, cap: 0, log: [],
-    result: null, matchOver: false, lastActor: null
+    result: null, matchOver: false, lastActor: null,
+    botHits: {} // HITs de cada robô na rodada atual (trava de segurança)
   };
 }
 function alivePlayers(state) {
@@ -131,6 +138,7 @@ function startRound(state, rng) {
   });
   state.limit = rollLimit(rng);
   state.deck = shuffle(buildDeck(), rng);
+  state.botHits = {}; // zera a trava de HITs da rodada
   state.players.forEach(function (p) {
     p.hand = []; p.folded = false; p.stayed = false;
     p.committed = 0; p.acted = false;
@@ -256,8 +264,17 @@ function currentHitter(state) {
   }
   return null;
 }
+function botHitsThisRound(state, p) {
+  return (state.botHits && state.botHits[p.id]) || 0;
+}
 function applyHit(state, p, d) {
   if (d.action === 'stay') {
+    p.stayed = true;
+    log(state, p.name + ' ficou (STAY) com ' + handSum(p.hand) + '.');
+  } else if (p.isBot && botHitsThisRound(state, p) >= MAX_BOT_HITS_PER_ROUND) {
+    // Trava de segurança: o robô já pediu o máximo da rodada. Sem
+    // isto, uma decisão futura que ignorasse a trava deixaria a
+    // rodada girando até o baralho acabar.
     p.stayed = true;
     log(state, p.name + ' ficou (STAY) com ' + handSum(p.hand) + '.');
   } else if (!state.deck.length) {
@@ -267,6 +284,10 @@ function applyHit(state, p, d) {
   } else {
     var card = state.deck.pop();
     p.hand.push({ value: card, up: true });
+    if (p.isBot) {
+      if (!state.botHits) state.botHits = {};
+      state.botHits[p.id] = botHitsThisRound(state, p) + 1;
+    }
     log(state, p.name + ' pediu carta (HIT) e tirou ' +
       (card > 0 ? '+' : '') + card + ' → total ' + handSum(p.hand) + '.');
   }
@@ -354,6 +375,17 @@ function bustProbability(state, me) {
   });
   return total ? bust / total : 1;
 }
+// Chance de a próxima carta ser um -1, pelas cartas que o robô ainda
+// não conhece. É a probabilidade que decide se um robô estourado
+// tenta se salvar pescando (só o -1 ajuda; qualquer outra carta
+// aumenta o estouro e piora o desempate de "menor estouro").
+function bustSaveProbability(state, me) {
+  var counts = unseenCounts(state, me);
+  var total = 0;
+  Object.keys(counts).forEach(function (k) { total += counts[k]; });
+  if (!total) return 0;
+  return (counts['-1'] || 0) / total;
+}
 function botBetDecision(p, state, rng) {
   rng = rng || Math.random;
   var sum = handSum(p.hand);
@@ -398,10 +430,22 @@ function botHitDecision(p, state, rng) {
   rng = rng || Math.random;
   var sum = handSum(p.hand);
   var dist = state.limit - sum;
+  // Trava da rodada: no máximo MAX_BOT_HITS_PER_ROUND cartas por
+  // robô — a rodada sempre termina, mesmo que a heurística abaixo
+  // quisesse pescar para sempre.
+  if (botHitsThisRound(state, p) >= MAX_BOT_HITS_PER_ROUND) {
+    return { action: 'stay' };
+  }
   if (dist === 0) return { action: 'stay' };
   if (dist < 0) { // estourou: só um -1 salva
-    var counts = unseenCounts(state, p);
-    return (counts['-1'] > 0 && rng() < 0.7) ? { action: 'hit' } : { action: 'stay' };
+    // Chance de a próxima carta ser um -1, pelas cartas que o robô
+    // ainda não conhece (mão própria + cartas viradas dos rivais).
+    // Antes era um 0.7 fixo: o robô queimava o baralho inteiro
+    // pescando -1 que já estavam nas mãos escondidas dos rivais
+    // (unseenCounts conta essas cartas como "não vistas"), chegava
+    // a 20+ HITs na rodada e terminava com totais absurdos (29, 39).
+    return rng() < bustSaveProbability(state, p)
+      ? { action: 'hit' } : { action: 'stay' };
   }
   var bp = bustProbability(state, p);
   var threshold = dist === 1 ? 0.35 : dist <= 3 ? 0.55 : 0.9;
@@ -457,6 +501,8 @@ function simulateMatch(rng) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DECK_COUNTS: DECK_COUNTS, NUM_PLAYERS: NUM_PLAYERS, START_CHIPS: START_CHIPS,
+    MAX_BOT_HITS_PER_ROUND: MAX_BOT_HITS_PER_ROUND,
+    botHitsThisRound: botHitsThisRound,
     buildDeck: buildDeck, deckCounts: deckCounts, shuffle: shuffle,
     anteForRound: anteForRound, rollLimit: rollLimit,
     handSum: handSum, visibleSum: visibleSum,
@@ -464,10 +510,11 @@ if (typeof module !== 'undefined' && module.exports) {
     newMatch: newMatch, startRound: startRound, revealCard: revealCard,
     botRevealChoice: botRevealChoice, recalcCap: recalcCap, beginBet2: beginBet2,
     stepBetting: stepBetting, endBettingRound: endBettingRound,
-    stepHit: stepHit, finishRound: finishRound,
+    stepHit: stepHit, applyHit: applyHit, finishRound: finishRound,
     contenders: contenders, alivePlayers: alivePlayers,
     botBetDecision: botBetDecision, botHitDecision: botHitDecision,
-    bustProbability: bustProbability, unseenCounts: unseenCounts,
+    bustProbability: bustProbability, bustSaveProbability: bustSaveProbability,
+    unseenCounts: unseenCounts,
     simulateMatch: simulateMatch
   };
 }
@@ -478,6 +525,7 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof document !== 'undefined') {
   var $ = function (s) { return document.querySelector(s); };
   var state = null;
+  var resultVisible = false; // painel de showdown já exibido (p/ rolar 1x)
   var humanDecision = null; // resolve() da promessa da vez do humano
   // Geração da partida: cada startMatch/quit incrementa. Os loops
   // assíncronos (playRound) capturam a geração ao nascer e abortam
@@ -567,7 +615,7 @@ if (typeof document !== 'undefined') {
   }
   function renderResult() {
     var box = $('#result');
-    if (!state.result) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    if (!state.result) { box.classList.add('hidden'); box.innerHTML = ''; resultVisible = false; return; }
     var r = state.result;
     var rows = state.players.map(function (p) {
       var win = r.winners.indexOf(p) >= 0;
@@ -589,6 +637,12 @@ if (typeof document !== 'undefined') {
         ? '<div class="match-end"><h2>🏆 ' + esc(r.champion.name) + ' venceu a partida!</h2></div>'
         : '<button id="btn-next-round" class="btn btn-gold btn-big">➜ Próxima rodada</button>');
     box.classList.remove('hidden');
+    // O painel nasce abaixo da dobra: rola até ele (1x) para o
+    // jogador ver o vencedor e o botão "Próxima rodada".
+    if (!resultVisible && box.scrollIntoView) {
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    resultVisible = true;
     var nxt = $('#btn-next-round');
     if (nxt) nxt.addEventListener('click', function () { startNextRound(); });
   }
@@ -711,6 +765,13 @@ if (typeof document !== 'undefined') {
   function checkMatchEnd() {
     if (state.matchOver) {
       var champ = state.result.champion;
+      if (!state._recordSaved) {
+        state._recordSaved = true;
+        if (typeof window !== 'undefined' && window.DiaboRecords) {
+          var me = state.players[0];
+          window.DiaboRecords.save('hit-stay', { won: champ === me, best: me.chips, label: me.chips + ' fichas' });
+        }
+      }
       $('#win-name').textContent = champ ? champ.name : '—';
       $('#win-standings').innerHTML = state.players
         .slice().sort(function (a, b) { return b.chips - a.chips; })

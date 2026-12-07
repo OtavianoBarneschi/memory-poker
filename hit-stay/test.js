@@ -154,5 +154,166 @@ check('20 partidas simuladas terminam com 1 vencedor e 150 fichas', simOk);
 console.log('  vitórias por jogador em 20 simulações: ' + JSON.stringify(simWins));
 console.log('  média de rodadas por partida: ' + (totalRounds / 20).toFixed(1));
 
+/* --- Regressão: loop HIT/STAY não pode travar a rodada ---
+   Causa raiz (2026-12-07): o robô estourado decidia HIT com 0.7 fixo
+   sempre que existisse um -1 "não visto" — mas unseenCounts conta
+   os -1 escondidos nas mãos dos rivais como se ainda estivessem no
+   baralho. O robô queimava o baralho inteiro (20+ HITs, totais 29,
+   39) e a rodada parecia nunca terminar. Correção: a chance de
+   pescar o -1 é a fração real de -1 entre as cartas não vistas
+   (bustSaveProbability) + trava de no máx. MAX_BOT_HITS_PER_ROUND
+   HITs por robô/rodada. */
+function rngStub(v) { return function () { return v; }; }
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var stR = H.newMatch('Você');
+H.startRound(stR, rngStub(0.5));
+stR.limit = 10;
+// Ana estourada (7+5+1 = 13); os -1 que "sobram" estão nas mãos
+// privadas dos rivais — nenhum está no baralho.
+var fixedR = { 0: [2, 3, 2], 1: [7, 5, 1], 2: [-1, 2, 3], 3: [-1, 1, 2], 4: [3, 2, 1] };
+stR.players.forEach(function (p, i) {
+  p.hand = fixedR[i].map(function (v, j) { return { value: v, up: (j === 0 && p.isBot) }; });
+  p.stayed = false;
+});
+stR.deck = [1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6];
+stR.phase = 'hit'; stR.turnIdx = 1;
+var anaR = stR.players[1];
+check('bustSaveProbability é a fração de -1 entre as não vistas (5/29, não "existe -1")',
+  Math.abs(H.bustSaveProbability(stR, anaR) - 5 / 29) < 1e-9,
+  'got ' + H.bustSaveProbability(stR, anaR));
+check('robô estourado fica quando a chance de -1 é baixa (rng 0.99)',
+  H.botHitDecision(anaR, stR, rngStub(0.99)).action === 'stay');
+check('robô estourado tenta o -1 quando o sorteio permite (rng 0.0)',
+  H.botHitDecision(anaR, stR, rngStub(0.0)).action === 'hit');
+var gR = 0, rR;
+var decideR = function (p, s) {
+  return p.id === 0 ? { action: 'stay' } : H.botHitDecision(p, s, rngStub(0.99));
+};
+do { rR = H.stepHit(stR, decideR); } while (rR.status === 'continue' && ++gR < 1000);
+check('cenário do playtest: Ana fica com 13 sem pedir carta (antes: 7 HITs até 39)',
+  gR < 1000 && anaR.stayed && anaR.hand.length === 3,
+  'passos=' + gR + ' cartas=' + anaR.hand.length + ' baralho=' + stR.deck.length);
+
+/* Trava de HITs por robô/rodada */
+var stCap = H.newMatch('Você');
+H.startRound(stCap, rngStub(0.5));
+var botCap = stCap.players[1];
+stCap.botHits[botCap.id] = H.MAX_BOT_HITS_PER_ROUND;
+check('robô no teto de HITs fica, mesmo com sorteio favorável (rng 0.0)',
+  H.botHitDecision(botCap, stCap, rngStub(0.0)).action === 'stay');
+var deckBeforeCap = stCap.deck.length, handBeforeCap = botCap.hand.length;
+H.applyHit(stCap, botCap, { action: 'hit' });
+check('applyHit no teto vira STAY: não compra carta nem mexe no baralho',
+  botCap.stayed === true && botCap.hand.length === handBeforeCap &&
+  stCap.deck.length === deckBeforeCap);
+H.startRound(stCap, rngStub(0.5));
+check('botHits zera a cada rodada',
+  Object.keys(stCap.botHits).length === 0);
+
+/* 100 partidas: nenhuma trava, toda rodada chega ao showdown/fold */
+var loopOk = true, loopNotes = [];
+var maxBotHitsSeen = 0, maxHitStepsSeen = 0, maxBetStepsSeen = 0;
+for (var lm = 0; lm < 100; lm++) {
+  var rngL = mulberry32(7000 + lm);
+  var sL = H.newMatch('Você');
+  var decideL = function (p, s) { return H.botBetDecision(p, s, rngL); };
+  var decideHL = function (p, s) { return H.botHitDecision(p, s, rngL); };
+  var guardL = 0;
+  while (!sL.matchOver && guardL++ < 300) {
+    H.startRound(sL, rngL);
+    H.revealCard(sL, sL.players[0], H.botRevealChoice(sL.players[0], sL, rngL));
+    var gL = 0, resL, betSteps = 0;
+    do { resL = H.stepBetting(sL, decideL); betSteps++; } while (resL.status === 'continue' && ++gL < 1000);
+    if (gL >= 1000) { loopOk = false; loopNotes.push('bet1 sem fim #' + lm); }
+    if (betSteps > maxBetStepsSeen) maxBetStepsSeen = betSteps;
+    if (betSteps >= 200) { loopOk = false; loopNotes.push('bet1 longa #' + lm + ': ' + betSteps); }
+    if (H.contenders(sL).length > 1) {
+      H.endBettingRound(sL);
+      sL.phase = 'hit';
+      sL.turnIdx = (sL.dealer + 1) % H.NUM_PLAYERS;
+      var deckStart = sL.deck.length, hitSteps = 0;
+      gL = 0;
+      do {
+        var beforeL = {};
+        sL.players.forEach(function (p) {
+          beforeL[p.id] = p.hand.reduce(function (sv, c) { return sv + c.value; }, 0);
+        });
+        resL = H.stepHit(sL, decideHL);
+        hitSteps++;
+        if (resL.player && !resL.player.stayed) {
+          var afterL = resL.player.hand.reduce(function (sv, c) { return sv + c.value; }, 0);
+          var drawnL = resL.player.hand[resL.player.hand.length - 1].value;
+          // O total anunciado é sempre a soma das cartas da mão:
+          // cada HIT muda o total exatamente pelo valor da carta.
+          if (afterL - beforeL[resL.player.id] !== drawnL || !isFinite(afterL)) {
+            loopOk = false;
+            loopNotes.push('total inconsistente #' + lm + ' ' + resL.player.name);
+          }
+        }
+      } while (resL.status === 'continue' && ++gL < 1000);
+      if (gL >= 1000) { loopOk = false; loopNotes.push('hit sem fim #' + lm); }
+      if (hitSteps > maxHitStepsSeen) maxHitStepsSeen = hitSteps;
+      // Cada passo ou marca um STAY (5 no máx.) ou compra 1 carta.
+      if (hitSteps > H.NUM_PLAYERS + deckStart) {
+        loopOk = false; loopNotes.push('hit longa #' + lm + ': ' + hitSteps);
+      }
+      Object.keys(sL.botHits).forEach(function (id) {
+        if (sL.botHits[id] > maxBotHitsSeen) maxBotHitsSeen = sL.botHits[id];
+        if (sL.botHits[id] > H.MAX_BOT_HITS_PER_ROUND) {
+          loopOk = false; loopNotes.push('robô ' + id + ' com ' + sL.botHits[id] + ' HITs #' + lm);
+        }
+      });
+      H.beginBet2(sL);
+      gL = 0; betSteps = 0;
+      do { resL = H.stepBetting(sL, decideL); betSteps++; } while (resL.status === 'continue' && ++gL < 1000);
+      if (gL >= 1000) { loopOk = false; loopNotes.push('bet2 sem fim #' + lm); }
+      if (betSteps > maxBetStepsSeen) maxBetStepsSeen = betSteps;
+      H.finishRound(sL, 'showdown');
+    } else {
+      H.finishRound(sL, 'fold');
+    }
+    // Toda rodada termina em showdown, com resultado e próxima rodada.
+    if (sL.phase !== 'showdown' || !sL.result) {
+      loopOk = false; loopNotes.push('rodada sem showdown #' + lm);
+    }
+    // Conservação do baralho: mãos + baralho = 35 cartas exatas.
+    var allCards = [];
+    sL.players.forEach(function (p) { p.hand.forEach(function (c) { allCards.push(c.value); }); });
+    sL.deck.forEach(function (v) { allCards.push(v); });
+    var gotCounts = H.deckCounts(allCards);
+    var conserves = Object.keys(H.DECK_COUNTS).every(function (k) {
+      return gotCounts[k] === H.DECK_COUNTS[k];
+    }) && allCards.length === 35;
+    if (!conserves) { loopOk = false; loopNotes.push('baralho não conserva #' + lm); }
+    // Totais exibidos conferem com as cartas: soma total e soma visível.
+    sL.players.forEach(function (p) {
+      var tot = p.hand.reduce(function (sv, c) { return sv + c.value; }, 0);
+      var vis = p.hand.filter(function (c) { return c.up; })
+        .reduce(function (sv, c) { return sv + c.value; }, 0);
+      if (H.handSum(p.hand) !== tot || H.visibleSum(p.hand) !== vis ||
+          p.hand.some(function (c) { return typeof c.value !== 'number' || !isFinite(c.value); })) {
+        loopOk = false; loopNotes.push('soma divergente #' + lm + ' ' + p.name);
+      }
+    });
+  }
+  var sumL = sL.players.reduce(function (sv, p) { return sv + p.chips; }, 0);
+  if (!sL.matchOver || sumL !== 150) {
+    loopOk = false; loopNotes.push('partida #' + lm + ' não terminou ou fichas somam ' + sumL);
+  }
+  if (guardL >= 300) { loopOk = false; loopNotes.push('partida #' + lm + ' passou de 300 rodadas'); }
+}
+check('100 partidas: 0 travas, toda rodada chega ao showdown/fold',
+  loopOk, loopNotes.slice(0, 5).join(' | '));
+console.log('  loop HIT: máx HITs/robô/rodada=' + maxBotHitsSeen + ' (teto ' +
+  H.MAX_BOT_HITS_PER_ROUND + ') • máx passos hit=' + maxHitStepsSeen +
+  ' • máx passos aposta=' + maxBetStepsSeen);
+
 console.log(fails === 0 ? '\nTODOS OS TESTES PASSARAM' : '\n' + fails + ' TESTE(S) FALHOU(ARAM)');
 process.exit(fails === 0 ? 0 : 1);

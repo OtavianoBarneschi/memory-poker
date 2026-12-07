@@ -74,6 +74,17 @@ body {
   text-decoration: none; font-size: 1.15rem;
 }
 .actions { display: grid; gap: 10px; margin-bottom: 12px; }
+/* Ações sempre visíveis: os botões de aposta/HIT ficavam abaixo da
+   dobra (tela de ~1000px de altura) e a rodada parecia travada na
+   2ª aposta, sem o jogador ver o que fazer. A barra gruda no pé da
+   tela enquanto o cartão "Você" estiver na página. */
+#actions:not(:empty) {
+  position: sticky; bottom: 8px; z-index: 5;
+  background: linear-gradient(180deg, var(--panel2), var(--bg2));
+  border: 1px solid var(--line); border-radius: 14px;
+  padding: 12px; margin-top: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.45);
+}
 .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .action-row.quick { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 480px) { .action-row.quick { grid-template-columns: repeat(2, 1fr); } }

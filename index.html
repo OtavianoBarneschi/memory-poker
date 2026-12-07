@@ -26,6 +26,13 @@ main{max-width:960px;margin:0 auto;padding:20px 14px 40px}
 .btn.disabled{background:#3a4552;color:#8a97a5;cursor:not-allowed}
 .tag{align-self:flex-start;background:#3a2f10;color:var(--gold2);border:1px solid #6b5518;font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:20px;letter-spacing:.05em}
 footer{text-align:center;color:#6b7684;font-size:.8rem;padding:0 16px 28px}
+.hidden{display:none}
+.filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:4px 0 6px}
+.filter-btn{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:8px 14px;font-size:.88rem;font-weight:600;cursor:pointer;font-family:inherit}
+.filter-btn:hover{border-color:var(--gold)}
+.filter-btn.active{background:var(--gold);color:#111;border-color:var(--gold)}
+.count{text-align:center;color:var(--muted);font-size:.85rem;margin-bottom:16px}
+.record{color:var(--gold2);font-size:.85rem;font-weight:600}
 </style>
 </head>
 <body>
@@ -36,82 +43,131 @@ footer{text-align:center;color:#6b7684;font-size:.8rem;padding:0 16px 28px}
   <p class="disclaimer">Projeto de fãs, sem vínculo com a Netflix. Feito em HTML, CSS e JS puros — sem build, sem servidor.</p>
 </header>
 <main>
+  <div class="filters" role="group" aria-label="Filtrar jogos por número de jogadores">
+    <button class="filter-btn active" type="button" data-filter="all" aria-pressed="true">Todos</button>
+    <button class="filter-btn" type="button" data-filter="solo" aria-pressed="false">Solo</button>
+    <button class="filter-btn" type="button" data-filter="2" aria-pressed="false">2 jogadores</button>
+    <button class="filter-btn" type="button" data-filter="party" aria-pressed="false">Festa 3+</button>
+  </div>
+  <p class="count" id="game-count">9 jogos</p>
   <div class="grid">
 
-    <article class="card">
+    <article class="card" data-players="2">
       <span class="tag">PRINCIPAL · DIA 1</span>
       <h2>🃏 Poker da Memória</h2>
       <p class="meta">2 jogadores · ~5 min</p>
       <p class="desc">Memorize 16 cartas em 20 segundos e escolha 2 às cegas para formar a melhor mão de pôquer.</p>
+      <p class="record" data-record-for="poker-da-memoria"></p>
       <a class="btn" href="poker-da-memoria/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="2 party">
       <span class="tag">PRINCIPAL · S2/S3</span>
       <h2>🧱 Wall Go</h2>
       <p class="meta">2–3 jogadores · ~20 min</p>
       <p class="desc">Mova suas peças e levante muros para cercar território. Quem dominar mais quadrados vence.</p>
+      <p class="record" data-record-for="wall-go"></p>
       <a class="btn" href="wall-go/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="2 party">
       <span class="tag">PRISÃO · S2</span>
       <h2>🎯 Sniper Hold'em</h2>
       <p class="meta">2–5 jogadores · ~15 min</p>
       <p class="desc">Hold'em com cartas numeradas — e um sniper: adivinhe a mão alheia e ela despenca no ranking.</p>
+      <p class="record" data-record-for="sniper-holdem"></p>
       <a class="btn" href="sniper-holdem/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="party">
       <span class="tag">SEMIFINAL · S3</span>
       <h2>🎲 Hit, Stay</h2>
       <p class="meta">5 jogadores · ~15 min</p>
       <p class="desc">Blackjack às cegas: chegue o mais perto do limite do dado sem estourar — e aposte no caminho.</p>
+      <p class="record" data-record-for="hit-stay"></p>
       <a class="btn" href="hit-stay/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="party">
       <span class="tag">PRISÃO · S3</span>
       <h2>🪨 Heavy 13</h2>
       <p class="meta">4–7 jogadores · ~20 min</p>
       <p class="desc">Pedras secretas em três suportes: quem empurrar um suporte para 13 ou mais leva a penalidade.</p>
+      <p class="record" data-record-for="heavy-13"></p>
       <a class="btn" href="heavy-13/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="2 party">
       <span class="tag">PRISÃO · S2</span>
       <h2>⏱️ Time Auction</h2>
       <p class="meta">2–6 jogadores · ~10 min</p>
       <p class="desc">Leilão de tempo: segure o botão para levar a pedra — mas cada segundo segurado é tempo perdido.</p>
+      <p class="record" data-record-for="time-auction"></p>
       <a class="btn" href="time-auction/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="party">
       <span class="tag">PRISÃO · S3</span>
       <h2>🐷 Piggy Bank</h2>
       <p class="meta">4 jogadores · ~10 min</p>
       <p class="desc">Cofrinhos passam de mão em mão com moedas pretas e brancas. Lembre o que entrou — e duvide dos outros.</p>
+      <p class="record" data-record-for="piggy-bank"></p>
       <a class="btn" href="piggy-bank/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="solo">
       <span class="tag">DIA 2 · S3</span>
       <h2>📈 Mercado Misterioso</h2>
       <p class="meta">Solo · ~15 min</p>
       <p class="desc">7 ações com regras secretas. Decifre os padrões, leia o volume e multiplique seus 100.000.</p>
+      <p class="record" data-record-for="mystery-stock-market"></p>
       <a class="btn" href="mystery-stock-market/">▶ Jogar</a>
     </article>
 
-    <article class="card">
+    <article class="card" data-players="solo">
       <span class="tag">SOLO</span>
       <h2>🔢 Contar Retângulos</h2>
       <p class="meta">Solo · ~5 min</p>
       <p class="desc">Quantos retângulos cabem numa grade? Conte rápido, conte certo — a pressão é o adversário.</p>
+      <p class="record" data-record-for="count-rectangles"></p>
       <a class="btn" href="count-rectangles/">▶ Jogar</a>
     </article>
 
   </div>
 </main>
+<script src="shared/records.js"></script>
+<script>
+(function () {
+  var countEl = document.getElementById('game-count');
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.card[data-players]'));
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('[data-filter]'));
+  function applyFilter(filter) {
+    var shown = 0;
+    cards.forEach(function (card) {
+      var show = filter === 'all' || card.dataset.players.split(' ').indexOf(filter) >= 0;
+      card.classList.toggle('hidden', !show);
+      if (show) shown++;
+    });
+    countEl.textContent = filter === 'all' ? '9 jogos' : shown + ' de 9 jogos';
+  }
+  buttons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      buttons.forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      applyFilter(btn.dataset.filter);
+    });
+  });
+  // Recordes locais (só aparecem se já houver uma partida terminada).
+  document.querySelectorAll('[data-record-for]').forEach(function (el) {
+    var text = (window.DiaboRecords && window.DiaboRecords.format(el.dataset.recordFor)) || null;
+    if (text) el.textContent = '🏆 Seu recorde: ' + text;
+    else el.remove();
+  });
+})();
+</script>
 <footer>Jogos do Diabo — Hub · projeto de fãs · funciona offline depois de carregado, exceto o Poker da Memória: os modos online e Jogar local precisam de internet</footer>
 </body>
 </html>

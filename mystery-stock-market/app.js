@@ -415,7 +415,7 @@ function render() {
     return '<article class="stock' + (hidden ? ' hidden-stock' : '') + '" style="--stock-color:' + st.color + '">' +
       '<div class="stock-head"><span class="stock-name">' + st.icon + ' ' + st.id + ' <small>' + esc(st.name) + '</small></span>' + changeHtml + '</div>' +
       '<div class="stock-price">' + (hidden ? '<span class="hidden-value">R$ ???.???</span>' : fmt(price)) + '</div>' +
-      '<div class="stock-meta"><span>Volume: <strong>' + (hidden ? '???' : game.lastVolumes[st.id]) + '</strong></span>' +
+      '<div class="stock-meta"><span>Volume: <strong>' + (hidden ? '???' : game.lastVolumes[st.id]) + '</strong></span> • ' +
       '<span>Você tem: <strong>' + (hidden ? '???' : game.holdings[st.id] + ' × (' + fmt(value) + ')') + '</strong></span></div>' +
       (hidden ? '<p class="trade-msg">🕵️ Sob Segredo — preço, volume e posição ocultos. Você pode negociar às cegas, mas o botão Máx fica desligado (ele revelaria o preço).</p>'
         : sparklineSVG(hist, st.color)) +
@@ -461,6 +461,12 @@ function showEnd() {
   var total = totalAssets(game);
   var tier = tierFor(total);
   var roi = ((total - START_CASH) / START_CASH * 100);
+  if (!game._recordSaved) {
+    game._recordSaved = true;
+    if (typeof window !== 'undefined' && window.DiaboRecords) {
+      window.DiaboRecords.save('mystery-stock-market', { won: tier.win, best: total, label: fmt(total) });
+    }
+  }
   document.getElementById('endTier').textContent = (tier.win ? '🏆 ' : '💸 ') + tier.name;
   document.getElementById('endTotal').textContent = fmt(total);
   var best = STOCKS.slice().sort(function (a, b) { return game.prices[b.id] - game.prices[a.id]; })[0];

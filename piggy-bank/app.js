@@ -537,6 +537,9 @@ function endGame() {
   $('#end-stats').innerHTML =
     'Você respondeu ' + you.stats.correct + ' de ' + you.stats.asked + ' perguntas certas · ' +
     'Dúvidas ganhas: ' + you.stats.doubtsWon + ' · perdidas: ' + you.stats.doubtsLost;
+  if (typeof window !== 'undefined' && window.DiaboRecords) {
+    window.DiaboRecords.save('piggy-bank', { won: top.indexOf(you) >= 0, best: you.points, label: you.points + ' pts' });
+  }
   showScreen('screen-end');
 }
 

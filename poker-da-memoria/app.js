@@ -241,6 +241,8 @@ if (typeof document !== 'undefined') {
     otherReady: false, iAmReady: false, onlinePicks: {}, pickSent: false,
     revealedRound: 0, // rodada já revelada (ignora 'reveal' duplicado)
     ignoreConnClose: false, // true enquanto a conexão é fechada de propósito
+    hostLeft: false, // true quando o anfitrião (online) desconectou
+    returningToHub: false, // true quando já agendou a volta ao hub
     // jogar local (party)
     party: null, // { role, code, myId, myName, hostPlays, memorizeSeconds, pickSeconds, scoring, guests:[{id,name,conn?}], pickedBy:{}, hostPickDone:false }
     partyConns: {}, // id -> PeerJS connection (só no anfitrião)
@@ -272,6 +274,8 @@ if (typeof document !== 'undefined') {
   // momento em que a mensagem chegou.
   function startTimerUntil(endMs, totalSeconds, onTimeout) {
     clearTimer();
+    // O timer volta a aparecer: ele é escondido na revelação (ver revealRound).
+    $('timer-bar').classList.remove('hidden');
     G.timerTotal = totalSeconds; G.timerEnd = endMs;
     const bar = $('timer-bar');
     const tick = () => {
@@ -550,6 +554,9 @@ if (typeof document !== 'undefined') {
 
   function revealRound() {
     clearTimer();
+    // O timer da escolha fica congelado no valor em que a rodada foi
+    // revelada (ex.: 55 s de 60 s): esconde a barra — o tempo acabou.
+    $('timer-bar').classList.add('hidden');
     G.phase = 'reveal';
     renderBoard(false, true);
     renderCommunity(true);
@@ -614,6 +621,14 @@ if (typeof document !== 'undefined') {
       else $('btn-next-round').classList.remove('hidden');
       return;
     }
+    // Melhor de N: a partida está decidida assim que alguém chega à
+    // maioria (3→2, 5→3, 7→4) — não há rodada morta depois disso
+    // (ex.: 0–2 no melhor de 3 não pode forçar a rodada 3).
+    const needed = Math.floor(G.totalRounds / 2) + 1;
+    if (!G.suddenDeath && Math.max(s0, s1) >= needed) {
+      endMatch(`🏆 ${G.players[s0 > s1 ? 0 : 1].name} venceu a partida por ${Math.max(s0, s1)} a ${Math.min(s0, s1)}!`);
+      return;
+    }
     if (G.round >= G.totalRounds && !G.suddenDeath) {
       if (s0 !== s1) endMatch(`🏆 ${G.players[s0 > s1 ? 0 : 1].name} venceu a partida por ${Math.max(s0, s1)} a ${Math.min(s0, s1)}!`);
       else {
@@ -638,10 +653,18 @@ if (typeof document !== 'undefined') {
     setPhase('Fim de partida');
     $('btn-next-round').classList.add('hidden');
     $('btn-new-game').classList.remove('hidden');
+    if (typeof window !== 'undefined' && window.DiaboRecords && G.mode !== 'party' && G.mode !== 'online') {
+      var me = G.players[0];
+      var won = G.mode !== 'solo' && G.players.length > 1 && me.score > G.players[1].score;
+      window.DiaboRecords.save('poker-da-memoria', { won: won, best: me.score, label: me.score + ' pts' });
+    }
     if (G.mode === 'online') sendPeer({ type: 'match-over', text });
   }
 
   function nextRound() {
+    // Convidado sem anfitrião: não há próxima rodada — volta ao hub
+    // em vez de esperar um anfitrião que já saiu (botão morto).
+    if (G.mode === 'online' && !G.isHost && G.hostLeft) { returnToHubAfterHostLeft(); return; }
     if (G.matchOver) return;
     G.round++;
     if (isParty()) {
@@ -687,6 +710,7 @@ if (typeof document !== 'undefined') {
     G.party = null; G.partyConns = {};
     destroyPeer();
     G.isHost = false;
+    G.hostLeft = false; G.returningToHub = false;
     $('scoreboard').classList.remove('hidden');
     $('party-leaderboard').classList.add('hidden');
     $('role-banner').classList.add('hidden');
@@ -1049,6 +1073,8 @@ if (typeof document !== 'undefined') {
   function fmtPts(n) { return Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString(); }
   function renderPartyReveal(results) {
     clearTimer();
+    // Mesmo motivo do revealRound: o timer da escolha não corre mais.
+    $('timer-bar').classList.add('hidden');
     G.phase = 'reveal';
     $('btn-ready').classList.add('hidden');
     $('btn-confirm-pick').classList.add('hidden');
@@ -1214,6 +1240,22 @@ if (typeof document !== 'undefined') {
   function sendPeer(msg) {
     if (G.conn && G.conn.open) { try { G.conn.send(msg); } catch (e) { /* conexão caiu */ } }
   }
+  // O anfitrião saiu e o convidado ficou com a revelação local: não há
+  // "próxima rodada" — a sala acabou. Explica o motivo na própria tela
+  // do jogo e volta sozinho para a tela inicial (hub), sem deixar um
+  // botão morto. A explicação de erro (showOnlineError) continua sendo
+  // mostrada pelo tratador de desconexão; aqui ela fica visível também
+  // no banner da revelação durante os 4 s antes de sair.
+  function returnToHubAfterHostLeft() {
+    if (G.returningToHub) return;
+    G.returningToHub = true;
+    $('btn-next-round').classList.add('hidden');
+    $('btn-new-game').classList.add('hidden');
+    $('winner-banner').textContent = 'O anfitrião saiu da sala e a partida foi encerrada. Voltando para a tela inicial…';
+    setPhase('Sala encerrada');
+    showOnlineError('O anfitrião desconectou. A sala foi encerrada — voltando para a tela inicial.');
+    setTimeout(() => { window.location.href = '../index.html'; }, 4000);
+  }
   function setupConn() {
     G.conn.on('open', () => {
       G.onlineReady = true;
@@ -1224,7 +1266,10 @@ if (typeof document !== 'undefined') {
     G.conn.on('close', () => {
       if (G.ignoreConnClose) return;
       G.onlineReady = false;
-      showOnlineError('O outro jogador desconectou. Você pode continuar no modo local.');
+      if (!G.isHost) G.hostLeft = true;
+      showOnlineError(G.isHost
+        ? 'O outro jogador desconectou. Você pode continuar no modo local.'
+        : 'O anfitrião desconectou. A sala foi encerrada.');
       toast('Jogador online desconectou.');
       // Se sumir no meio da escolha, não trava: quem falta conta como
       // "não escolheu" e a rodada é revelada.
@@ -1237,7 +1282,14 @@ if (typeof document !== 'undefined') {
           G.picks = [G.onlinePicks[0] || [], G.onlinePicks[1] || []];
           if (G.picks[1].length === 0 && G.currentPicks.length === 2) G.picks[1] = G.currentPicks.slice();
           revealRound();
+          // A revelação local não tem próxima rodada: o anfitrião saiu,
+          // então explica e volta ao hub em vez de deixar o botão morto.
+          returnToHubAfterHostLeft();
         }
+      } else if (G.phase === 'reveal' && !G.isHost) {
+        // Anfitrião sumiu com a revelação já na tela: o botão
+        // "Próxima rodada" esperaria por ele para sempre.
+        returnToHubAfterHostLeft();
       }
     });
     G.conn.on('error', () => showOnlineError('Erro na conexão online. Tente outro código ou jogue no mesmo aparelho.'));
@@ -1271,6 +1323,7 @@ if (typeof document !== 'undefined') {
     if (!isValidRoomCode(code)) { showOnlineError('Digite um código válido de 4 dígitos.'); return; }
     destroyPeer(); // entrar duas vezes não pode vazar o Peer anterior
     G.roomCode = code; G.isHost = false;
+    G.hostLeft = false; G.returningToHub = false;
     $('online-status').textContent = 'Conectando à sala…';
     try {
       G.peer = new Peer();
@@ -1341,6 +1394,12 @@ if (typeof document !== 'undefined') {
   }
 
   /* ---------- Ligações da tela de setup ---------- */
+  // "Melhor de N rodadas" acompanha o seletor (3/5/7) — o texto era fixo em 5.
+  function updateBestOfLine() {
+    const el = $('bestof-line'); if (!el) return;
+    const n = parseInt($('rounds').value, 10) || 5;
+    el.innerHTML = 'Quem tiver a <strong>melhor mão de pôquer</strong> vence a rodada. Melhor de ' + n + ' rodadas vence o jogo.';
+  }
   // A nota de tempos acompanha a configuração do modo Jogar local.
   function updateTimersNote() {
     const el = $('timers-note'); if (!el) return;
@@ -1365,6 +1424,7 @@ if (typeof document !== 'undefined') {
     $('label-p2').textContent = m === 'online' ? 'Nome do outro jogador' : 'Jogador 2';
     $('name-p2').value = m === 'bot' ? 'Robô 🤖' : $('name-p2').value;
   });
+  $('rounds').addEventListener('change', updateBestOfLine);
   $('btn-party-host').addEventListener('click', () => {
     $('party-host-info').classList.remove('hidden'); $('party-join-info').classList.add('hidden');
     $('party-error').classList.add('hidden'); partyCreateHost();
@@ -1416,4 +1476,5 @@ if (typeof document !== 'undefined') {
   // Estado inicial
   $('field-p2').classList.remove('hidden');
   updateTimersNote();
+  updateBestOfLine();
 }

@@ -49,6 +49,7 @@ function createGame(numPlayers, variant) {
     walls: newWalls(),
     players: [], turn: 0, phase: 'place', placeQueue: [], selected: null,
     moveTargets: [], movedTo: null, winner: null, scores: null, over: false,
+    lastPassed: [], passedBy: null, lastBotMove: null,
   };
   for (let i = 0; i < numPlayers; i++) {
     g.players.push({ id: i, name: NAMES[i], color: COLORS[i], pieces: [], breaks: 1 });
@@ -73,6 +74,7 @@ function createGame(numPlayers, variant) {
       g.placeShapes = ['round', 'round', 'round', 'square', 'square', 'square'];
     }
   }
+  g.placeTotal = g.placeQueue.length;
   return g;
 }
 function pieceAt(g, r, c) {
@@ -276,14 +278,23 @@ function playerHasOptions(g, pid) {
   if (g.variant === 'classic' && g.numPlayers === 3 && g.players[pid].breaks > 0) return !!findBreakToMove(g, pid);
   return false;
 }
-/* Avança o turno pulando quem não tem jogada legal; se todos passarem, encerra. */
+/* Avança o turno pulando quem não tem jogada legal; se todos passarem, encerra.
+   Registra em g.lastPassed quem foi pulado (inclui o robô que passou a vez,
+   via g.passedBy) para a UI explicar por que a vez não voltou / não avançou. */
 function advanceTurn(g) {
-  let passes = 0;
+  const skipped = [];
   for (let i = 0; i < g.numPlayers; i++) {
     g.turn = (g.turn + 1) % g.numPlayers;
-    if (playerHasOptions(g, g.turn)) { g.phase = 'select'; return; }
-    passes++;
+    if (playerHasOptions(g, g.turn)) {
+      g.phase = 'select';
+      g.lastPassed = (g.passedBy != null ? [g.passedBy] : []).concat(skipped);
+      g.passedBy = null;
+      return;
+    }
+    skipped.push(g.turn);
   }
+  g.lastPassed = (g.passedBy != null ? [g.passedBy] : []).concat(skipped);
+  g.passedBy = null;
   finishGame(g); // ninguém consegue jogar: encerra com o placar atual
 }
 function buildWall(g, side) {
@@ -347,14 +358,16 @@ function botTurn(g, pid) {
       if (b) {
         doBreakWall(g, pid, b.r, b.c, b.side);
         const o2 = botChoose(g, pid);
-        if (o2) { movePiece(g, o2.piece, o2.dest); buildWall(g, o2.side); return; }
+        if (o2) { movePiece(g, o2.piece, o2.dest); buildWall(g, o2.side); return o2; }
       }
     }
-    advanceTurn(g); return;
+    g.passedBy = pid; // sem jogada: o robô passa a vez (a UI mostra isso)
+    advanceTurn(g); return null;
   }
   if (o.breakSide) doBreakWall(g, pid, o.breakFrom.r, o.breakFrom.c, o.breakSide);
   movePiece(g, o.piece, o.dest);
   buildWall(g, o.side);
+  return o;
 }
 function randomLegalMove(g, pid) {
   const opts = allOptions(g, pid);
@@ -369,6 +382,12 @@ function render() {
   const cur = G.players[G.turn];
   const st = $('status'), sc = $('score'), act = $('actions'), msg = $('msg');
   if (G.over) {
+    if (MODE === 'bot' && !G._recordSaved) {
+      G._recordSaved = true;
+      if (typeof window !== 'undefined' && window.DiaboRecords) {
+        window.DiaboRecords.save('wall-go', { won: G.winner.indexOf(0) >= 0, best: G.scores[0], label: G.scores[0] + ' quadrados' });
+      }
+    }
     st.textContent = '🏁 Fim de jogo!';
     sc.innerHTML = G.players.map((p, i) =>
       `<span class="chip"><span style="color:${p.color}">●</span> ${p.name}: <b>${G.scores[i]}</b></span>`).join('');
@@ -388,12 +407,29 @@ function render() {
     return `<span class="chip"><span style="color:${p.color}">●</span> ${p.name}: <b>${sc2[i]}</b>${i === G.turn ? ' ← vez' : ''}</span>`;
   }).join('');
   if (G.phase !== 'select' || G.variant !== 'classic') breakMode = false;
+  const humanTurn = !(MODE === 'bot' && G.turn !== 0);
   if (G.phase === 'place') {
-    st.textContent = `Colocar peça — vez de ${cur.name}`;
-    msg.textContent = 'Toque numa casa vazia para colocar sua peça.';
+    // A fila é vermelho, azul, azul, vermelho (2j) ou ida e volta (3j): o humano
+    // coloca a 1ª e a última peça, com as do robô no meio. Sem o contador, a
+    // 2ª colocação do humano parecia "vez do robô que nunca joga" e o jogo
+    // travava esperando um toque que o jogador não sabia que devia dar.
+    const placed = (G.placeTotal || G.placeQueue.length) - G.placeQueue.length;
+    st.textContent = `Colocar peça ${placed + 1} de ${G.placeTotal || G.placeQueue.length} — vez de ${cur.name}`;
+    msg.textContent = 'Toque numa casa vazia em destaque para colocar sua peça.';
   } else if (G.phase === 'select') {
     st.textContent = `Vez de ${cur.name} — escolha uma peça`;
-    msg.textContent = breakMode ? 'Toque numa peça sua e escolha o lado do muro a quebrar.' : 'Toque numa peça sua, depois numa casa destacada, depois escolha o muro.';
+    // quem passou a vez (sem jogadas) aparece aqui: sem isso, o robô passar
+    // parecia "nunca jogar" (a vez voltava sem nada mudar no tabuleiro) e o
+    // humano sem jogadas parecia um robô travado na vez dele.
+    const passTxt = (G.lastPassed && G.lastPassed.length)
+      ? G.lastPassed.map(pid => `${G.players[pid].name} não tem jogadas — passou a vez.`).join(' ') + ' ' : '';
+    const botTxt = G.lastBotMove ? `${G.players[G.lastBotMove.pid].name} jogou. ` : '';
+    if (!humanTurn) {
+      msg.textContent = passTxt + botTxt + 'Aguarde o robô…';
+    } else {
+      msg.textContent = breakMode ? 'Toque numa peça sua e escolha o lado do muro a quebrar.'
+        : passTxt + botTxt + 'Toque numa peça sua, depois numa casa destacada, depois escolha o muro.';
+    }
   } else if (G.phase === 'move') {
     st.textContent = `Vez de ${cur.name} — mova a peça`;
     msg.textContent = 'Toque numa casa destacada para mover. Toque em outra casa para cancelar.';
@@ -410,7 +446,6 @@ function render() {
     const shape = G.placeShapes ? G.placeShapes[G.placeShapes.length - G.placeQueue.length] : 'square';
     act.innerHTML = `<span style="color:var(--muted);font-size:.9rem">Peça a colocar: ${shape === 'square' ? '■ Quadrada' : '● Redonda'}</span>`;
   }
-  const humanTurn = !(MODE === 'bot' && G.turn !== 0);
   if (G.phase === 'select' && G.variant === 'classic' && G.numPlayers === 3 && cur.breaks > 0 && humanTurn) {
     const b = document.createElement('button');
     b.className = 'btn small ghost'; b.textContent = '💥 Quebrar muro (1x por jogo)';
@@ -421,7 +456,7 @@ function render() {
     // sem jogada legal (mesmo com quebra, se houver, o botão acima resolve) — não travar o jogador
     const b = document.createElement('button');
     b.className = 'btn small ghost'; b.textContent = '⏭ Passar a vez';
-    b.onclick = () => { if (MODE === 'bot' && G.turn !== 0) return; advanceTurn(G); afterTurn(); };
+    b.onclick = () => { if (MODE === 'bot' && G.turn !== 0) return; G.passedBy = G.turn; advanceTurn(G); afterTurn(); };
     act.appendChild(b);
   }
   if (G.phase === 'wall') {
@@ -449,14 +484,20 @@ function render() {
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const cell = document.createElement('div');
     cell.className = 'cell';
+    const at = pieceAt(G, r, c);
     if (targetSet.has(r + ',' + c)) cell.classList.add('target');
     if (breakSet.has(r + ',' + c)) cell.classList.add('break-target');
+    // casas vazias clicáveis: na colocação, todas as vazias são alvos válidos
+    // (o onclick já existia em toda célula, mas nada mostrava isso)
+    if (G.phase === 'place' && !at) cell.classList.add('target');
+    // marca onde a peça do robô parou, para a jogada dele ser visível
+    // (ficar parado + murar é legal, mas sem a marca parecia que ele não jogou)
+    if (G.lastBotMove && G.lastBotMove.r === r && G.lastBotMove.c === c) cell.classList.add('bot-last');
     if (G.selected && G.selected.r === r && G.selected.c === c) cell.classList.add('selected');
     if (G.movedTo && G.movedTo.r === r && G.movedTo.c === c) cell.classList.add('wallpick');
     for (const s of ['n', 's', 'w', 'e']) if (hasWallSide(G.walls, r, c, s)) {
       const wEl = document.createElement('div'); wEl.className = 'wall-' + s; cell.appendChild(wEl);
     }
-    const at = pieceAt(G, r, c);
     if (at) {
       const d = document.createElement('div');
       d.className = 'piece' + (at.piece.shape === 'square' ? ' square' : '');
@@ -471,6 +512,8 @@ function render() {
 function onCell(r, c) {
   if (!G || G.over) return;
   if (MODE === 'bot' && G.turn !== 0) return;
+  G.lastBotMove = null; // o humano agiu: some a marca da última jogada do robô
+  G.lastPassed = []; // e some o aviso de quem passou a vez
   if (G.phase === 'place') {
     const ok = placePiece(G, r, c);
     render();
@@ -562,7 +605,10 @@ function maybeBot() {
       placePiece(G, r, c); // forma forçada pela posição na fila (Wall Go II)
       render(); maybeBot();
     } else if (G.phase === 'select') {
-      botTurn(G, G.turn);
+      const pid = G.turn;
+      const o = botTurn(G, pid);
+      if (o) G.lastBotMove = { r: o.dest.r, c: o.dest.c, side: o.side, pid };
+      else G.lastBotMove = null; // robô passou a vez sem jogar: sem marca velha
       afterTurn();
     }
   }, 500);

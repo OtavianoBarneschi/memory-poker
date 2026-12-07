@@ -168,6 +168,7 @@ if (typeof document !== 'undefined') {
     state.roundIndex = 0;
     state.score = 0;
     state.results = [];
+    state._recordSaved = false;
     showScreen('game');
     startRound();
   }
@@ -340,6 +341,12 @@ if (typeof document !== 'undefined') {
     $('results-body').innerHTML = state.results.map((r) => (
       `<tr><td>${r.round}</td><td>${r.answer}</td><td>${r.correct}</td><td>${r.points}</td></tr>`
     )).join('');
+    if (!state._recordSaved) {
+      state._recordSaved = true;
+      if (typeof window !== 'undefined' && window.DiaboRecords) {
+        window.DiaboRecords.save('count-rectangles', { won: correctCount === ROUNDS.length, best: state.score, label: state.score + ' pts' });
+      }
+    }
   }
 
   $('btn-start').addEventListener('click', startGame);
