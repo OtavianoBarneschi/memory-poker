@@ -31,6 +31,17 @@ function hasWallSide(w, r, c, side) {
   if (side === 'w') return w.v[r][c];
   return w.v[r][c + 1];
 }
+function clearWallSide(w, r, c, side) {
+  if (side === 'n') w.h[r][c] = false;
+  if (side === 's') w.h[r + 1][c] = false;
+  if (side === 'w') w.v[r][c] = false;
+  if (side === 'e') w.v[r][c + 1] = false;
+}
+/* Consome a quebra de muro (1x por jogo) do jogador pid. */
+function doBreakWall(g, pid, r, c, side) {
+  clearWallSide(g.walls, r, c, side);
+  g.players[pid].breaks = 0;
+}
 
 function createGame(numPlayers, variant) {
   const g = {
@@ -47,11 +58,20 @@ function createGame(numPlayers, variant) {
     g.players[1].pieces.push({ r: 3, c: 0, shape: 'round' }, { r: 3, c: 6, shape: 'round' });
     // coloca as outras 2 na ordem: vermelho, azul, azul, vermelho
     g.placeQueue = [0, 1, 1, 0];
+  } else if (numPlayers === 2 && g.variant === 'ii') {
+    // Wall Go II: as 2 redondas já começam no tabuleiro (mesmos lugares do clássico);
+    // só as 2 quadradas são colocadas, na ordem vermelho, azul, azul, vermelho
+    g.players[0].pieces.push({ r: 0, c: 3, shape: 'round' }, { r: 6, c: 3, shape: 'round' });
+    g.players[1].pieces.push({ r: 3, c: 0, shape: 'round' }, { r: 3, c: 6, shape: 'round' });
+    g.placeQueue = [0, 1, 1, 0];
+    g.placeShapes = ['square', 'square', 'square', 'square'];
   } else if (numPlayers === 3) {
-    g.placeQueue = [0, 1, 2, 0, 1, 2];
-  } else {
-    // Wall Go II, 2 jogadores: cada um coloca 4 (2 quadradas + 2 redondas)
-    g.placeQueue = [0, 1, 1, 0, 0, 1, 1, 0];
+    // ida e volta: vermelho, azul, verde, verde, azul, vermelho
+    g.placeQueue = [0, 1, 2, 2, 1, 0];
+    if (g.variant === 'ii') {
+      // na ida colocam-se as redondas; na volta, as quadradas
+      g.placeShapes = ['round', 'round', 'round', 'square', 'square', 'square'];
+    }
   }
   return g;
 }
@@ -128,6 +148,38 @@ function legalDests(g, piece) {
   return [...out].map(s => { const [r, c] = s.split(',').map(Number); return { r, c }; });
 }
 
+/* Destinos de quebra (Wall Go II, 3 jogadores): vizinho bloqueado por muro.
+   A peça atravessa o muro e para do outro lado — só durante o movimento. */
+function breakDests(g, pid, piece) {
+  if (g.variant !== 'ii' || g.numPlayers !== 3) return [];
+  if (g.players[pid].breaks <= 0) return [];
+  const out = [];
+  for (const [dr, dc, side] of [[-1, 0, 'n'], [1, 0, 's'], [0, -1, 'w'], [0, 1, 'e']]) {
+    const nr = piece.r + dr, nc = piece.c + dc;
+    if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+    if (!wallBetween(g.walls, piece.r, piece.c, nr, nc)) continue;
+    if (occupied(g, nr, nc)) continue;
+    out.push({ r: nr, c: nc, side });
+  }
+  return out;
+}
+/* Clássico 3 jogadores: um muro cuja quebra abriria ao menos uma jogada. */
+function findBreakToMove(g, pid) {
+  for (const piece of g.players[pid].pieces) {
+    for (const [dr, dc, side] of [[-1, 0, 'n'], [1, 0, 's'], [0, -1, 'w'], [0, 1, 'e']]) {
+      const nr = piece.r + dr, nc = piece.c + dc;
+      if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
+      if (!hasWallSide(g.walls, piece.r, piece.c, side)) continue;
+      if (occupied(g, nr, nc)) continue;
+      clearWallSide(g.walls, piece.r, piece.c, side);
+      const ok = allOptions(g, pid).length > 0;
+      setWall(g.walls, piece.r, piece.c, side);
+      if (ok) return { r: piece.r, c: piece.c, side };
+    }
+  }
+  return null;
+}
+
 function wallChoices(g, r, c) {
   // A borda do tabuleiro já é muro: só lados internos podem receber muro.
   return ['n', 's', 'w', 'e'].filter(s => {
@@ -174,11 +226,28 @@ function isGameOver(g) {
   // Fim quando nenhuma região com peças é disputada por 2+ jogadores.
   return computeRegions(g).every(reg => reg.owners.size <= 1);
 }
+function largestAreas(g) {
+  const la = g.players.map(() => 0);
+  for (const reg of computeRegions(g)) {
+    if (reg.owners.size === 1) {
+      const id = [...reg.owners][0];
+      if (reg.cells.length > la[id]) la[id] = reg.cells.length;
+    }
+  }
+  return la;
+}
 function finishGame(g) {
   g.scores = scoresOf(g);
+  g.largestAreas = largestAreas(g);
   g.over = true; g.phase = 'over';
   const best = Math.max(...g.scores);
-  g.winner = g.scores.map((s, i) => s === best ? i : -1).filter(i => i >= 0);
+  let tied = g.scores.map((s, i) => s === best ? i : -1).filter(i => i >= 0);
+  if (tied.length > 1) {
+    // desempate oficial: maior área individual; só então empate
+    const bestLa = Math.max(...tied.map(i => g.largestAreas[i]));
+    tied = tied.filter(i => g.largestAreas[i] === bestLa);
+  }
+  g.winner = tied;
 }
 
 function placePiece(g, r, c, shape) {
@@ -186,13 +255,9 @@ function placePiece(g, r, c, shape) {
   const pid = g.placeQueue[0];
   const p = g.players[pid];
   if (g.variant === 'ii') {
-    // 2 jogadores: 2 quadradas + 2 redondas cada; 3 jogadores: 1 + 1 cada.
-    const maxShape = g.numPlayers === 3 ? 1 : 2;
-    const sq = p.pieces.filter(x => x.shape === 'square').length;
-    const rd = p.pieces.filter(x => x.shape === 'round').length;
-    shape = shape || (sq < maxShape ? 'square' : 'round');
-    if (shape === 'square' && sq >= maxShape) return false;
-    if (shape === 'round' && rd >= maxShape) return false;
+    // forma forçada pela posição na fila (sem escolha do jogador):
+    // II 2 jogadores = só quadradas; II 3 jogadores = redondas na ida, quadradas na volta
+    shape = g.placeShapes ? g.placeShapes[g.placeShapes.length - g.placeQueue.length] : (shape || 'square');
   } else shape = 'round';
   p.pieces.push({ r, c, shape });
   g.placeQueue.shift();
@@ -205,7 +270,12 @@ function movePiece(g, piece, dest) {
   g.movedTo = { r: dest.r, c: dest.c };
   g.phase = 'wall';
 }
-function playerHasOptions(g, pid) { return allOptions(g, pid).length > 0; }
+function playerHasOptions(g, pid) {
+  if (allOptions(g, pid).length > 0) return true;
+  // clássico 3 jogadores: quebrar um muro pode abrir uma jogada
+  if (g.variant === 'classic' && g.numPlayers === 3 && g.players[pid].breaks > 0) return !!findBreakToMove(g, pid);
+  return false;
+}
 /* Avança o turno pulando quem não tem jogada legal; se todos passarem, encerra. */
 function advanceTurn(g) {
   let passes = 0;
@@ -234,6 +304,15 @@ function allOptions(g, pid) {
       for (const side of wallChoices(g, dest.r, dest.c)) opts.push({ piece, dest: { ...dest }, side });
       piece.r = saved.r; piece.c = saved.c;
     }
+    // Wall Go II: atravessar um muro (1x por jogo) durante o movimento
+    for (const bd of breakDests(g, pid, piece)) {
+      const saved = { r: piece.r, c: piece.c };
+      piece.r = bd.r; piece.c = bd.c;
+      clearWallSide(g.walls, saved.r, saved.c, bd.side);
+      for (const side of wallChoices(g, bd.r, bd.c)) opts.push({ piece, dest: { r: bd.r, c: bd.c }, side, breakSide: bd.side, breakFrom: { ...saved } });
+      setWall(g.walls, saved.r, saved.c, bd.side);
+      piece.r = saved.r; piece.c = saved.c;
+    }
   }
   return opts;
 }
@@ -245,13 +324,15 @@ function botChoose(g, pid) {
     const w0 = cloneWalls(g.walls);
     const saved = { r: o.piece.r, c: o.piece.c };
     o.piece.r = o.dest.r; o.piece.c = o.dest.c;
+    if (o.breakSide) clearWallSide(g.walls, o.breakFrom.r, o.breakFrom.c, o.breakSide);
     setWall(g.walls, o.dest.r, o.dest.c, o.side);
     const sc = scoresOf(g);
     const own = sc[pid];
     const opp = Math.max(...sc.filter((_, i) => i !== pid));
     // bônus por fechar regiões próprias
     const enclosed = computeRegions(g).filter(reg => reg.owners.size === 1 && reg.owners.has(pid)).length;
-    const val = (own - opp) * 10 + enclosed + Math.random() * 0.5;
+    // quebrar muro é 1x por jogo: só vale se trouxer vantagem real
+    const val = (own - opp) * 10 + enclosed + Math.random() * 0.5 - (o.breakSide ? 2 : 0);
     g.walls = w0; o.piece.r = saved.r; o.piece.c = saved.c;
     if (val > bestScore) { bestScore = val; best = o; }
   }
@@ -259,7 +340,19 @@ function botChoose(g, pid) {
 }
 function botTurn(g, pid) {
   const o = botChoose(g, pid);
-  if (!o) { advanceTurn(g); return; }
+  if (!o) {
+    // clássico 3 jogadores: sem jogada, mas com quebra — tenta abrir caminho
+    if (g.variant === 'classic' && g.numPlayers === 3 && g.players[pid].breaks > 0) {
+      const b = findBreakToMove(g, pid);
+      if (b) {
+        doBreakWall(g, pid, b.r, b.c, b.side);
+        const o2 = botChoose(g, pid);
+        if (o2) { movePiece(g, o2.piece, o2.dest); buildWall(g, o2.side); return; }
+      }
+    }
+    advanceTurn(g); return;
+  }
+  if (o.breakSide) doBreakWall(g, pid, o.breakFrom.r, o.breakFrom.c, o.breakSide);
   movePiece(g, o.piece, o.dest);
   buildWall(g, o.side);
 }
@@ -269,7 +362,7 @@ function randomLegalMove(g, pid) {
 }
 
 /* ---------------- UI (navegador) ---------------- */
-let G = null, MODE = 'bot', breakMode = false, placeShape = 'square';
+let G = null, MODE = 'bot', breakMode = false;
 function $(id) { return document.getElementById(id); }
 function render() {
   if (!G) return;
@@ -282,49 +375,66 @@ function render() {
     $('game').classList.add('hidden');
     $('end').classList.remove('hidden');
     $('endTitle').textContent = G.winner.length > 1 ? '🤝 Empate!' : `🏆 ${G.players[G.winner[0]].name} venceu!`;
-    $('endText').textContent = G.players.map((p, i) => `${p.name}: ${G.scores[i]} quadrados`).join(' · ');
+    let endTxt = G.players.map((p, i) => `${p.name}: ${G.scores[i]} quadrados`).join(' · ');
+    const top = Math.max(...G.scores);
+    if (G.winner.length === 1 && G.scores.filter(s => s === top).length > 1) {
+      endTxt += ` Desempate: maior área individual — ${G.players[G.winner[0]].name} (${G.largestAreas[G.winner[0]]} quadrados).`;
+    }
+    $('endText').textContent = endTxt;
     return;
   }
   sc.innerHTML = G.players.map((p, i) => {
     const sc2 = scoresOf(G);
     return `<span class="chip"><span style="color:${p.color}">●</span> ${p.name}: <b>${sc2[i]}</b>${i === G.turn ? ' ← vez' : ''}</span>`;
   }).join('');
+  if (G.phase !== 'select' || G.variant !== 'classic') breakMode = false;
   if (G.phase === 'place') {
     st.textContent = `Colocar peça — vez de ${cur.name}`;
     msg.textContent = 'Toque numa casa vazia para colocar sua peça.';
   } else if (G.phase === 'select') {
     st.textContent = `Vez de ${cur.name} — escolha uma peça`;
-    msg.textContent = 'Toque numa peça sua, depois numa casa destacada, depois escolha o muro.';
+    msg.textContent = breakMode ? 'Toque numa peça sua e escolha o lado do muro a quebrar.' : 'Toque numa peça sua, depois numa casa destacada, depois escolha o muro.';
+  } else if (G.phase === 'move') {
+    st.textContent = `Vez de ${cur.name} — mova a peça`;
+    msg.textContent = 'Toque numa casa destacada para mover. Toque em outra casa para cancelar.';
+    if (G.variant === 'ii' && G.numPlayers === 3 && cur.breaks > 0 && G.selected && breakDests(G, G.turn, G.selected).length) {
+      msg.textContent += ' Casa vermelha: quebrar o muro e atravessar (1x por jogo).';
+    }
   } else if (G.phase === 'wall') {
     st.textContent = `Vez de ${cur.name} — construa o muro`;
     msg.textContent = 'Escolha um lado da casa onde a peça parou.';
   }
   act.innerHTML = '';
   if (G.phase === 'place' && G.variant === 'ii') {
-    const p = cur;
-    const maxShape = G.numPlayers === 3 ? 1 : 2;
-    const sq = p.pieces.filter(x => x.shape === 'square').length;
-    const rd = p.pieces.filter(x => x.shape === 'round').length;
-    act.innerHTML = `<span style="color:var(--muted);font-size:.9rem">Peça a colocar: </span>
-      <button class="btn small ${placeShape === 'square' ? '' : 'ghost'}" id="sqBtn" ${sq >= maxShape ? 'disabled' : ''}>■ Quadrada (${maxShape - sq})</button>
-      <button class="btn small ${placeShape === 'round' ? '' : 'ghost'}" id="rdBtn" ${rd >= maxShape ? 'disabled' : ''}>● Redonda (${maxShape - rd})</button>`;
-    const sqB = $('sqBtn'), rdB = $('rdBtn');
-    if (sqB) sqB.onclick = () => { placeShape = 'square'; render(); };
-    if (rdB) rdB.onclick = () => { placeShape = 'round'; render(); };
+    // forma forçada pela posição na fila — só mostra qual peça é a vez
+    const shape = G.placeShapes ? G.placeShapes[G.placeShapes.length - G.placeQueue.length] : 'square';
+    act.innerHTML = `<span style="color:var(--muted);font-size:.9rem">Peça a colocar: ${shape === 'square' ? '■ Quadrada' : '● Redonda'}</span>`;
   }
-  if (G.phase === 'select' && G.numPlayers === 3 && cur.breaks > 0) {
+  const humanTurn = !(MODE === 'bot' && G.turn !== 0);
+  if (G.phase === 'select' && G.variant === 'classic' && G.numPlayers === 3 && cur.breaks > 0 && humanTurn) {
     const b = document.createElement('button');
     b.className = 'btn small ghost'; b.textContent = '💥 Quebrar muro (1x por jogo)';
-    b.onclick = () => { breakMode = !breakMode; msg.textContent = breakMode ? 'Toque numa peça sua e escolha o lado do muro a quebrar.' : ''; render(); };
+    b.onclick = () => { breakMode = !breakMode; render(); };
+    act.appendChild(b);
+  }
+  if (G.phase === 'select' && humanTurn && allOptions(G, G.turn).length === 0) {
+    // sem jogada legal (mesmo com quebra, se houver, o botão acima resolve) — não travar o jogador
+    const b = document.createElement('button');
+    b.className = 'btn small ghost'; b.textContent = '⏭ Passar a vez';
+    b.onclick = () => { if (MODE === 'bot' && G.turn !== 0) return; advanceTurn(G); afterTurn(); };
     act.appendChild(b);
   }
   if (G.phase === 'wall') {
     const { r, c } = G.movedTo;
-    const sides = { n: '⬆ Cima', s: '⬇ Baixo', w: '⬅ Esquerda', e: '➡ Direita' };
+    const sides = { n: '⬆ Muro em cima', s: '⬇ Muro embaixo', w: '⬅ Muro à esquerda', e: '➡ Muro à direita' };
     for (const s of wallChoices(G, r, c)) {
       const b = document.createElement('button');
       b.className = 'btn small'; b.textContent = '🧱 ' + sides[s];
-      b.onclick = () => { buildWall(G, s); afterTurn(); };
+      b.onmouseenter = () => showWallPreview(s);
+      b.onmouseleave = () => clearWallPreview();
+      b.onfocus = () => showWallPreview(s);
+      b.onblur = () => clearWallPreview();
+      b.onclick = () => { clearWallPreview(); buildWall(G, s); afterTurn(); };
       act.appendChild(b);
     }
   }
@@ -332,10 +442,15 @@ function render() {
   const board = $('board');
   board.innerHTML = '';
   const targetSet = new Set(G.moveTargets.map(t => t.r + ',' + t.c));
+  const breakSet = new Set();
+  if (G.phase === 'move' && G.variant === 'ii' && G.numPlayers === 3 && cur.breaks > 0 && G.selected) {
+    for (const bd of breakDests(G, G.turn, G.selected)) breakSet.add(bd.r + ',' + bd.c);
+  }
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
     const cell = document.createElement('div');
     cell.className = 'cell';
     if (targetSet.has(r + ',' + c)) cell.classList.add('target');
+    if (breakSet.has(r + ',' + c)) cell.classList.add('break-target');
     if (G.selected && G.selected.r === r && G.selected.c === c) cell.classList.add('selected');
     if (G.movedTo && G.movedTo.r === r && G.movedTo.c === c) cell.classList.add('wallpick');
     for (const s of ['n', 's', 'w', 'e']) if (hasWallSide(G.walls, r, c, s)) {
@@ -357,9 +472,10 @@ function onCell(r, c) {
   if (!G || G.over) return;
   if (MODE === 'bot' && G.turn !== 0) return;
   if (G.phase === 'place') {
-    const ok = placePiece(G, r, c, G.variant === 'ii' ? placeShape : undefined);
-    if (!ok) $('msg').textContent = 'Casa inválida ou peça indisponível.';
-    render(); maybeBot();
+    const ok = placePiece(G, r, c);
+    render();
+    if (!ok) $('msg').textContent = 'Casa inválida.';
+    maybeBot();
     return;
   }
   const cur = G.players[G.turn];
@@ -380,14 +496,15 @@ function onCell(r, c) {
           const b = document.createElement('button');
           b.className = 'btn small'; b.textContent = { n: '⬆', s: '⬇', w: '⬅', e: '➡' }[s];
           b.onclick = () => {
-            if (s === 'n') G.walls.h[r][c] = false;
-            if (s === 's') G.walls.h[r + 1][c] = false;
-            if (s === 'w') G.walls.v[r][c] = false;
-            if (s === 'e') G.walls.v[r][c + 1] = false;
-            cur.breaks = 0; breakMode = false; render();
+            doBreakWall(G, G.turn, r, c, s);
+            breakMode = false; render();
           };
           act.appendChild(b);
         }
+        const cancel = document.createElement('button');
+        cancel.className = 'btn small ghost'; cancel.textContent = '✕ Cancelar';
+        cancel.onclick = () => { breakMode = false; render(); };
+        act.appendChild(cancel);
       }
       return;
     }
@@ -401,10 +518,32 @@ function onCell(r, c) {
   }
   if (G.phase === 'move') {
     const t = G.moveTargets.find(t => t.r === r && t.c === c);
-    if (t) { movePiece(G, G.selected, t); render(); }
-    else { G.selected = null; G.phase = 'select'; render(); }
+    if (t) { movePiece(G, G.selected, t); render(); return; }
+    // Wall Go II: tentar atravessar um muro (quebra 1x por jogo)
+    if (G.variant === 'ii' && G.numPlayers === 3 && cur.breaks > 0) {
+      const bd = breakDests(G, G.turn, G.selected).find(b => b.r === r && b.c === c);
+      if (bd) {
+        doBreakWall(G, G.turn, G.selected.r, G.selected.c, bd.side);
+        movePiece(G, G.selected, { r: bd.r, c: bd.c });
+        render();
+        return;
+      }
+    }
+    G.selected = null; G.phase = 'select'; render();
     return;
   }
+}
+/* Pré-visualização do muro na casa onde a peça parou (hover/foco do botão). */
+function showWallPreview(side) {
+  const cell = document.querySelector('#board .cell.wallpick');
+  if (!cell) return;
+  clearWallPreview();
+  const d = document.createElement('div');
+  d.className = 'wall-preview-' + side;
+  cell.appendChild(d);
+}
+function clearWallPreview() {
+  document.querySelectorAll('#board [class^="wall-preview-"]').forEach(el => el.remove());
 }
 function afterTurn() {
   render();
@@ -420,13 +559,7 @@ function maybeBot() {
       const empties = [];
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!occupied(G, r, c)) empties.push([r, c]);
       const [r, c] = empties[Math.floor(Math.random() * empties.length)];
-      let shape;
-      if (G.variant === 'ii') {
-        const p = G.players[G.turn];
-        const maxS = G.numPlayers === 3 ? 1 : 2;
-        shape = p.pieces.filter(x => x.shape === 'square').length < maxS ? 'square' : 'round';
-      }
-      placePiece(G, r, c, shape);
+      placePiece(G, r, c); // forma forçada pela posição na fila (Wall Go II)
       render(); maybeBot();
     } else if (G.phase === 'select') {
       botTurn(G, G.turn);
@@ -447,4 +580,4 @@ function initUI() {
   };
 }
 if (typeof document !== 'undefined') initUI();
-if (typeof module !== 'undefined') module.exports = { createGame, legalDests, computeRegions, scoresOf, isGameOver, allOptions, botChoose, botTurn, placePiece, movePiece, buildWall, randomLegalMove, playerHasOptions, advanceTurn, N };
+if (typeof module !== 'undefined') module.exports = { createGame, legalDests, computeRegions, scoresOf, largestAreas, isGameOver, finishGame, allOptions, botChoose, botTurn, placePiece, movePiece, buildWall, randomLegalMove, playerHasOptions, advanceTurn, breakDests, doBreakWall, findBreakToMove, N };

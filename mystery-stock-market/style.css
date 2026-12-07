@@ -42,7 +42,7 @@ main{max-width:980px;margin:0 auto}
 .stock-change.down{color:var(--red)}
 .stock-meta{color:var(--muted);font-size:.85rem;margin:6px 0}
 .hints{color:var(--muted);font-size:.85rem;line-height:1.5;background:#0f141b;border-radius:8px;padding:8px 10px;margin:8px 0}
-.hints.full{color:var(--gold2)}
+.hints .full{color:var(--gold2)}
 .history{font-size:.8rem;color:var(--muted);margin:8px 0;max-height:90px;overflow:auto}
 .chart{width:100%;height:44px;display:block;margin:6px 0}
 .chart-toggle{background:none;border:0;color:var(--gold);cursor:pointer;font-size:.85rem;padding:0}

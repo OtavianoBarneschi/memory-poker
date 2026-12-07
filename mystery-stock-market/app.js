@@ -27,8 +27,8 @@ var STOCKS = [
       'Tem um ritmo marcado. Preste atenção no calendário.',
       'A cada 3 rodadas, algo grande acontece com ela.',
       'Nas rodadas comuns, ela perde 3%.',
-      'Na rodada do evento, o preço dobra.',
-      'REGRA: a cada 3ª rodada o preço DOBRA (×2). Nas demais rodadas, cai 3%.'
+      'Na rodada do evento, o preço dispara 60%.',
+      'REGRA: a cada 3ª rodada o preço sobe 60% (×1,6). Nas demais rodadas, cai 3%.'
     ]
   },
   {
@@ -95,15 +95,20 @@ var STOCKS = [
 
 var AI_TRADERS = ['Vega', 'Atlas', 'Nina', 'Kiko', 'Luna', 'Rex', 'Mara', 'Téo'];
 
-/* RNG com seed (reprodutível nos testes; no navegador usa Date.now()). */
+/* RNG com seed (reprodutível nos testes; no navegador usa Date.now()).
+   O estado interno fica exposto em getState/setState para que o save/load
+   continue a sequência exata em vez de reiniciar o RNG do zero. */
 function mulberry32(seed) {
   var a = seed >>> 0;
-  return function () {
+  function rng() {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
     var t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  }
+  rng.getState = function () { return a >>> 0; };
+  rng.setState = function (s) { a = s >>> 0; };
+  return rng;
 }
 
 function clampPrice(p) { return Math.max(MIN_PRICE, Math.round(p)); }
@@ -116,7 +121,7 @@ function computeMultiplier(id, round, ctx) {
   var prevChanges = ctx.prevChanges || {};
   var risers = ctx.prevRiserCount != null ? ctx.prevRiserCount : 0;
   switch (id) {
-    case 'ALF': return round % 3 === 0 ? 2.0 : 0.97;
+    case 'ALF': return round % 3 === 0 ? 1.6 : 0.97;
     case 'BET': return prevVol > 400 ? 1.18 : prevVol < 200 ? 0.90 : 1.03;
     case 'GAM': return (prevChanges.DEL || 0) < 0 ? 1.20 : 0.94;
     case 'DEL':
@@ -146,7 +151,7 @@ function createGame(seed) {
     lastVolumes: generateVolumes(rng),
     lastChanges: {}, lastRiserCount: 0,
     aiFeed: [], secret: null, secretUsed: false,
-    over: false, finalRanking: null,
+    over: false,
     qty: {}, expanded: {}, msg: {}
   };
   STOCKS.forEach(function (st) {
@@ -189,7 +194,8 @@ function buy(game, id, qty) {
   qty = Math.floor(Number(qty));
   if (game.over) return { ok: false, error: 'A partida terminou.' };
   if (!game.prices.hasOwnProperty(id)) return { ok: false, error: 'Ação desconhecida.' };
-  if (isHidden(game, id)) return { ok: false, error: 'Ação sob Segredo: oculta nesta rodada.' };
+  // Sob Segredo a negociação continua, às cegas: o preço está oculto,
+  // mas a ordem é executada pelo preço real (como no programa).
   if (!qty || qty <= 0) return { ok: false, error: 'Informe uma quantidade válida.' };
   var cost = qty * game.prices[id];
   if (cost > game.cash) return { ok: false, error: 'Caixa insuficiente para ' + qty + ' × ' + id + '.' };
@@ -202,9 +208,9 @@ function sell(game, id, qty) {
   qty = Math.floor(Number(qty));
   if (game.over) return { ok: false, error: 'A partida terminou.' };
   if (!game.prices.hasOwnProperty(id)) return { ok: false, error: 'Ação desconhecida.' };
-  if (isHidden(game, id)) return { ok: false, error: 'Ação sob Segredo: oculta nesta rodada.' };
+  // Sob Segredo a negociação continua, às cegas (ver buy).
   if (!qty || qty <= 0) return { ok: false, error: 'Informe uma quantidade válida.' };
-  if (qty > game.holdings[id]) return { ok: false, error: 'Você só tem ' + game.holdings[id] + ' × ' + id + '.' };
+  if (qty > game.holdings[id]) return { ok: false, error: isHidden(game, id) ? 'Quantidade maior que sua posição em ' + id + '.' : 'Você só tem ' + game.holdings[id] + ' × ' + id + '.' };
   var gain = qty * game.prices[id];
   game.cash += gain;
   game.holdings[id] -= qty;
@@ -215,33 +221,42 @@ function useSecret(game, id) {
   if (game.over) return { ok: false, error: 'A partida terminou.' };
   if (game.secretUsed) return { ok: false, error: 'O Segredo já foi usado nesta partida.' };
   if (!game.prices.hasOwnProperty(id)) return { ok: false, error: 'Ação desconhecida.' };
+  if (game.round >= TOTAL_ROUNDS) return { ok: false, error: 'Na última rodada o Segredo não teria efeito: não há mais rodadas para esconder a ação.' };
   game.secret = { ticker: id, roundsLeft: 2 };
   game.secretUsed = true;
   return { ok: true };
 }
 
-function buildFinalRanking(game) {
-  var names = AI_TRADERS.slice();
-  // embaralha com o rng do jogo
-  for (var i = names.length - 1; i > 0; i--) {
-    var j = Math.floor(game.rng() * (i + 1));
-    var tmp = names[i]; names[i] = names[j]; names[j] = tmp;
-  }
-  var rows = names.slice(0, 3).map(function (n) {
-    return { name: 'Robô ' + n, assets: Math.round((0.5 + game.rng() * 6.8) * 1000000 / 1000) * 1000, you: false };
-  });
-  rows.push({ name: 'Você', assets: totalAssets(game), you: true });
-  rows.sort(function (a, b) { return b.assets - a.assets; });
-  return rows;
-}
-
 function endRound(game) {
   if (game.over) return { ok: false, error: 'A partida terminou.' };
   var round = game.round;
-  var currVolumes = generateVolumes(game.rng);
   var prevChanges = game.lastChanges;
   var prevVolumes = game.lastVolumes;
   var changes = {};
+
+  // Robôs negociam: as negociações GERAM o volume da rodada.
+  // Ação sob Segredo: os robôs não a negociam nessas 2 rodadas
+  // (efeito do Segredo contra o mercado) e o volume dela cai ao piso.
+  var allTrades = [];
+  var currVolumes = {};
+  STOCKS.forEach(function (st) {
+    var trades = [];
+    if (!isHidden(game, st.id)) {
+      var n = 2 + Math.floor(game.rng() * 5); // 2..6 negociações
+      for (var i = 0; i < n; i++) {
+        trades.push({
+          trader: AI_TRADERS[Math.floor(game.rng() * AI_TRADERS.length)],
+          side: game.rng() < 0.55 ? 'comprou' : 'vendeu',
+          qty: 20 + Math.floor(game.rng() * 141), // 20..160
+          stock: st
+        });
+      }
+    }
+    var vol = 80 + trades.reduce(function (a, t) { return a + t.qty; }, 0);
+    currVolumes[st.id] = Math.min(900, vol);
+    allTrades = allTrades.concat(trades);
+  });
+
   STOCKS.forEach(function (st) {
     var mult = computeMultiplier(st.id, round, {
       prevVol: prevVolumes[st.id],
@@ -258,15 +273,16 @@ function endRound(game) {
   game.lastChanges = changes;
   game.lastRiserCount = STOCKS.filter(function (st) { return changes[st.id] > 0; }).length;
 
-  // Robôs negociam e "explicam" o volume da rodada.
-  var nFeed = 3 + Math.floor(game.rng() * 3);
-  for (var k = 0; k < nFeed; k++) {
-    var trader = AI_TRADERS[Math.floor(game.rng() * AI_TRADERS.length)];
-    var stock = STOCKS[Math.floor(game.rng() * STOCKS.length)];
-    var side = game.rng() < 0.55 ? 'comprou' : 'vendeu';
-    var qty = 10 + Math.floor(game.rng() * 291);
-    game.aiFeed.unshift({ round: round, text: trader + ' ' + side + ' ' + qty + ' × ' + stock.id + ' (' + stock.name + ')' });
+  // Feed: uma amostra das negociações REAIS desta rodada (as mesmas que
+  // geraram o volume acima). Ação sob Segredo nunca aparece aqui.
+  var shown = allTrades.slice();
+  for (var i = shown.length - 1; i > 0; i--) {
+    var j = Math.floor(game.rng() * (i + 1));
+    var tmp = shown[i]; shown[i] = shown[j]; shown[j] = tmp;
   }
+  shown.slice(0, 5).forEach(function (t) {
+    game.aiFeed.unshift({ round: round, text: t.trader + ' ' + t.side + ' ' + t.qty + ' × ' + t.stock.id + ' (' + t.stock.name + ')' });
+  });
   game.aiFeed = game.aiFeed.slice(0, 14);
 
   if (game.secret) {
@@ -277,7 +293,8 @@ function endRound(game) {
   game.round += 1;
   if (game.round > TOTAL_ROUNDS) {
     game.over = true;
-    game.finalRanking = buildFinalRanking(game);
+    // Sem ranking final: a vitória é só pelos patamares (ver tierFor).
+    // O ranking antigo sorteava fortunas de robôs e contradizia o tier.
   }
   return { ok: true, changes: changes };
 }
@@ -313,6 +330,8 @@ function saveGame() {
   try {
     if (typeof localStorage === 'undefined' || !game) return;
     var copy = JSON.parse(JSON.stringify(game, function (k, v) { return k === 'rng' ? undefined : v; }));
+    // Guarda a posição exata do RNG para a sequência continuar de onde parou.
+    if (game.rng && game.rng.getState) copy.rngState = game.rng.getState();
     localStorage.setItem(SAVE_KEY, JSON.stringify(copy));
   } catch (e) { /* save é opcional */ }
 }
@@ -325,6 +344,8 @@ function loadGame() {
     var g = JSON.parse(raw);
     if (!g || typeof g.round !== 'number' || g.round < 1 || g.round > TOTAL_ROUNDS + 1) return null;
     g.rng = mulberry32(g.seed || 1);
+    if (typeof g.rngState === 'number' && g.rng.setState) g.rng.setState(g.rngState);
+    delete g.rngState;
     g.qty = g.qty || {}; g.expanded = g.expanded || {}; g.msg = g.msg || {};
     return g;
   } catch (e) { return null; }
@@ -335,8 +356,9 @@ function render() {
   var roundShown = Math.min(game.round, TOTAL_ROUNDS);
   document.getElementById('hudRound').textContent = game.over ? 'Fim' : roundShown + ' / ' + TOTAL_ROUNDS;
   document.getElementById('hudCash').textContent = fmt(game.cash);
-  var hiddenActive = !!game.secret;
-  document.getElementById('hudTotal').textContent = hiddenActive ? '••• oculto •••' : fmt(totalAssets(game));
+  // Patrimônio total SEMPRE visível: no solo, esconder de si mesmo não faz
+  // sentido — o Segredo esconde a ação dos robôs, não a sua carteira.
+  document.getElementById('hudTotal').textContent = fmt(totalAssets(game));
   var hints = revealedHintCount(game.round);
   document.getElementById('hudHints').textContent = hints + ' / 5';
   var next = game.round >= 20 ? 'Regras completas reveladas!' :
@@ -369,14 +391,17 @@ function render() {
     var hidden = isHidden(game, st.id);
     var price = game.prices[st.id];
     var change = game.lastChanges[st.id];
-    var changeHtml = change == null ? '<span class="stock-change">—</span>'
+    // Sob Segredo a variação também fica oculta: ela revelaria o preço.
+    var changeHtml = hidden ? '<span class="stock-change">—</span>'
+      : change == null ? '<span class="stock-change">—</span>'
       : '<span class="stock-change ' + (change >= 0 ? 'up' : 'down') + '">' + fmtPct(change) + '</span>';
     var hist = game.history[st.id].map(function (h) { return h.price; });
     var shownHints = st.hints.slice(0, hints).map(function (h, i) {
       return '<li' + (i === 4 ? ' class="full"' : '') + '>' + esc(h) + '</li>';
     }).join('');
     var historyRows = '';
-    if (game.expanded[st.id]) {
+    // Sob Segredo o histórico NÃO é montado: ele mostraria os preços exatos.
+    if (game.expanded[st.id] && !hidden) {
       var rows = game.history[st.id].slice(-8).reverse().map(function (h) {
         var prev = null;
         var idx = game.history[st.id].indexOf(h);
@@ -392,16 +417,18 @@ function render() {
       '<div class="stock-price">' + (hidden ? '<span class="hidden-value">R$ ???.???</span>' : fmt(price)) + '</div>' +
       '<div class="stock-meta"><span>Volume: <strong>' + (hidden ? '???' : game.lastVolumes[st.id]) + '</strong></span>' +
       '<span>Você tem: <strong>' + (hidden ? '???' : game.holdings[st.id] + ' × (' + fmt(value) + ')') + '</strong></span></div>' +
-      (hidden ? '<p class="trade-msg">🕵️ Sob Segredo — preço, volume e posição ocultos.</p>'
+      (hidden ? '<p class="trade-msg">🕵️ Sob Segredo — preço, volume e posição ocultos. Você pode negociar às cegas, mas o botão Máx fica desligado (ele revelaria o preço).</p>'
         : sparklineSVG(hist, st.color)) +
-      '<button class="chart-toggle" type="button" data-history="' + st.id + '">' +
-        (game.expanded[st.id] ? '▾ Esconder histórico' : '▸ Ver gráfico e histórico') + '</button>' +
+      (hidden
+        ? '<button class="chart-toggle" type="button" disabled>🕵️ Histórico oculto pelo Segredo</button>'
+        : '<button class="chart-toggle" type="button" data-history="' + st.id + '">' +
+          (game.expanded[st.id] ? '▾ Esconder histórico' : '▸ Ver gráfico e histórico') + '</button>') +
       historyRows +
       '<details class="hints"><summary>🔍 Pistas da regra (' + hints + '/5)</summary><ul>' + shownHints + '</ul></details>' +
       '<div class="trade-row">' +
-        '<input type="number" min="1" step="1" value="' + (game.qty[st.id] || 1) + '" data-qty="' + st.id + '" aria-label="Quantidade de ' + st.id + '"' + (hidden || game.over ? ' disabled' : '') + '>' +
-        '<button class="btn btn-buy" type="button" data-buy="' + st.id + '"' + (hidden || game.over ? ' disabled' : '') + '>Comprar</button>' +
-        '<button class="btn btn-sell" type="button" data-sell="' + st.id + '"' + (hidden || game.over ? ' disabled' : '') + '>Vender</button>' +
+        '<input type="number" min="1" step="1" value="' + (game.qty[st.id] || 1) + '" data-qty="' + st.id + '" aria-label="Quantidade de ' + st.id + '"' + (game.over ? ' disabled' : '') + '>' +
+        '<button class="btn btn-buy" type="button" data-buy="' + st.id + '"' + (game.over ? ' disabled' : '') + '>Comprar</button>' +
+        '<button class="btn btn-sell" type="button" data-sell="' + st.id + '"' + (game.over ? ' disabled' : '') + '>Vender</button>' +
         '<button class="max-btn" type="button" data-max="' + st.id + '"' + (hidden || game.over ? ' disabled' : '') + '>Máx</button>' +
       '</div>' +
       '<p class="trade-msg">' + esc(game.msg[st.id] || '') + '</p>' +
@@ -420,7 +447,7 @@ function render() {
   document.getElementById('portfolio').innerHTML =
     '<table class="portfolio"><thead><tr><th>Ação</th><th>Qtd.</th><th>Preço</th><th>Valor</th></tr></thead><tbody>' + rows + '</tbody></table>' +
     '<p class="portfolio-total">Caixa: <strong>' + fmt(game.cash) + '</strong><br>Patrimônio total: <strong>' +
-    (hiddenActive ? 'oculto (Segredo ativo)' : fmt(totalAssets(game))) + '</strong></p>';
+    fmt(totalAssets(game)) + '</strong></p>';
 
   // Robôs
   document.getElementById('aiFeed').innerHTML = game.aiFeed.map(function (f) {
@@ -441,14 +468,11 @@ function showEnd() {
     'Você começou com ' + fmt(START_CASH) + ' e terminou com ' + fmt(total) +
     ' (' + (roi >= 0 ? '+' : '') + roi.toFixed(0).replace('.', ',') + '%). ' +
     'Pontuação: ' + Math.round(total / 1000) + ' pts. Maior preço final: ' + best.id + ' (' + fmt(game.prices[best.id]) + ').';
-  var rank = game.finalRanking || [];
-  document.getElementById('endRanking').innerHTML = rank.map(function (r, i) {
-    return '<li class="' + (r.you ? 'you' : '') + '"><span>' + (i + 1) + 'º — ' + esc(r.name) + '</span><span>' + fmt(r.assets) + '</span></li>';
-  }).join('');
   document.getElementById('endModal').classList.remove('hidden');
 }
 
 function newGame() {
+  if (game && !game.over && !confirm('Começar uma nova partida? A partida atual será apagada (o save também).')) return;
   game = createGame();
   try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SAVE_KEY); } catch (e) {}
   document.getElementById('endModal').classList.add('hidden');
@@ -465,6 +489,12 @@ function init() {
   });
   document.getElementById('howtoOk').addEventListener('click', function () {
     document.getElementById('howtoModal').classList.add('hidden');
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      document.getElementById('howtoModal').classList.add('hidden');
+      document.getElementById('endModal').classList.add('hidden');
+    }
   });
   document.getElementById('newGameBtn').addEventListener('click', newGame);
   document.getElementById('playAgainBtn').addEventListener('click', newGame);
@@ -494,9 +524,11 @@ function init() {
     var qty = game.qty[id] || 1;
     var r = buyId ? buy(game, id, qty) : sell(game, id, qty);
     if (r.ok) {
+      // Sob Segredo não mostramos custo/ganho: o valor revelaria o preço.
+      var blind = isHidden(game, id);
       game.msg[id] = buyId
-        ? '✓ Comprou ' + qty + ' × ' + id + ' por ' + fmt(r.cost) + '.'
-        : '✓ Vendeu ' + qty + ' × ' + id + ' por ' + fmt(r.gain) + '.';
+        ? (blind ? '✓ Comprou ' + qty + ' × ' + id + ' às cegas (preço oculto).' : '✓ Comprou ' + qty + ' × ' + id + ' por ' + fmt(r.cost) + '.')
+        : (blind ? '✓ Vendeu ' + qty + ' × ' + id + ' às cegas (preço oculto).' : '✓ Vendeu ' + qty + ' × ' + id + ' por ' + fmt(r.gain) + '.');
     } else {
       game.msg[id] = '✕ ' + r.error;
     }
@@ -522,6 +554,6 @@ if (typeof module !== 'undefined' && module.exports) {
     mulberry32: mulberry32, clampPrice: clampPrice, computeMultiplier: computeMultiplier,
     generateVolumes: generateVolumes, createGame: createGame, isHidden: isHidden,
     totalAssets: totalAssets, revealedHintCount: revealedHintCount, tierFor: tierFor,
-    buy: buy, sell: sell, useSecret: useSecret, endRound: endRound, buildFinalRanking: buildFinalRanking
+    buy: buy, sell: sell, useSecret: useSecret, endRound: endRound
   };
 }

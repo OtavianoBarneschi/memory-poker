@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Poker da Memória — Jogo do Diabo</title>
 <meta name="description" content="Poker da Memória, o jogo do reality Jogo do Diabo (The Devil's Plan) 3ª temporada. Memorize 16 cartas, escolha 2 e monte a melhor mão de pôquer.">
 <link rel="stylesheet" href="styles.css">
@@ -62,6 +62,7 @@
             <input id="party-join-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ex.: 0427" autocomplete="off">
           </label>
           <button type="button" id="btn-party-join" class="btn btn-gold">Entrar na sala</button>
+          <p id="party-join-status" class="status hidden"></p>
         </div>
         <p id="party-error" class="error hidden"></p>
 
@@ -74,7 +75,7 @@
           <label class="field"><span>Rodadas da partida</span><input id="cfg-rounds" type="number" min="1" max="10" step="1" value="5"></label>
           <label class="field check"><input id="cfg-host-plays" type="checkbox" checked> <span>Anfitrião também joga</span></label>
           <h3>Pontuação por colocação na rodada</h3>
-          <p class="hint">Desempate: carta menor. Empate divide os pontos das colocações empatadas. Último lugar usa o valor de “Último”, não o da colocação.</p>
+          <p class="hint">Desempate: mão de pôquer e kickers. Mãos idênticas dividem os pontos. O valor de “Último” só vale para quem ficar sozinho em último lugar.</p>
           <div class="score-grid">
             <label class="field"><span>1º lugar</span><input id="score-1st" type="number" step="1" value="5"></label>
             <label class="field"><span>2º lugar</span><input id="score-2nd" type="number" step="1" value="3"></label>
@@ -124,7 +125,7 @@
         </select>
       </label>
 
-      <p class="timers-note">⏱️ Memorização: 20 s &nbsp;•&nbsp; Escolha: 60 s por jogador</p>
+      <p id="timers-note" class="timers-note">⏱️ Memorização: 20 s &nbsp;•&nbsp; Escolha: 60 s por jogador</p>
       <button id="btn-start" class="btn btn-gold btn-big">▶ Começar o jogo</button>
     </section>
   </main>

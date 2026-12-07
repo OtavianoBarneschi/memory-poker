@@ -61,10 +61,10 @@ Desempates: cartas mais altas, depois os kickers. **A-2-3-4-5 é um straight vá
 ### Pontuação do modo local
 
 - Colocação na rodada: **1º = 5, 2º = 3, 3º = 2, 4º = 1, outras = 0, último = −1** (tudo editável na configuração).
-- O valor de **último lugar** vale para quem ficar em último, mesmo que a colocação dele normalmente valesse outra coisa (ex.: em 4 jogadores, o 4º leva −1, não 1).
-- Quem **não escolhe 2 cartas no tempo** fica em último (empatado com outros que também não escolheram) e leva os pontos de último lugar.
-- **Desempate:** mão de pôquer → kickers → **carta menor** (quem escolheu a menor carta vence). Se ainda assim for idêntico (ex.: os dois escolheram as mesmas 2 cartas), é empate de verdade e os pontos são divididos.
-- **Empate divide os pontos:** se *k* jogadores empatam nas colocações *p…p+k−1*, cada um leva a **média** dos pontos dessas colocações, e o próximo jogador é o *p+k*. Ex.: 2 empatam em 1º → (5+3)/2 = **4 pontos cada**, o próximo é o **3º colocado**. 3 empatam em 1º → (5+3+2)/3 = 3,33 cada.
+- O valor de **último lugar** só vale para quem ficar **sozinho** em último (ex.: em 4 jogadores, o 4º sozinho leva −1, não 1).
+- Quem **não escolhe 2 cartas no tempo** fica em último (colocação = nº de jogadores, empatado com outros que também não escolheram) e leva os pontos de último lugar.
+- **Desempate:** mão de pôquer → kickers. **Mãos idênticas dividem os pontos** — não há desempate por "carta menor": no mesmo tabuleiro e com as mesmas comunitárias, mãos empatadas sempre têm as mesmas cartas.
+- **Empate divide os pontos:** se *k* jogadores empatam nas colocações *p…p+k−1*, cada um leva a **média dos valores da tabela** dessas colocações, e o próximo jogador é o *p+k*. Ex.: 2 empatam em 1º → (5+3)/2 = **4 pontos cada**, o próximo é o **3º colocado**. 3 empatam em 1º → (5+3+2)/3 = 3,33 cada. Se o empate incluir as últimas colocações, a média usa a tabela, sem o −1 de último lugar (ex.: 2 empatam em 3º em 4 jogadores → (2+1)/2 = **1,5 cada**).
 
 ### Testar o modo local com 2 abas/celulares
 
@@ -123,13 +123,42 @@ Casos cobertos: straight flush > quadra, straight baixo A-2-3-4-5, desempate de 
 ```bash
 node -e "
 const m = require('./app.js');
-// 2 empatam em 1º -> 4 pts cada, o próximo é 3º; 3 empatam em 1º -> 3,33 cada
-// último lugar de 4 jogadores leva -1; desempate pela menor carta escolhida;
-// escolhas idênticas dividem; quem não escolhe leva os pontos de último.
+const assert = require('assert');
+const ev = (rank, tb) => ({ rank, tiebreak: tb || [14] });
+const E = (ev, picks) => ({ ev, picks: picks || [0, 1] });
+// (a) 2 empatam em 1º -> 4 e 4, o próximo é 3º
+let r = m.scorePartyRound([E(ev(9)), E(ev(9)), E(ev(5)), E(ev(1))]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[1, 4], [1, 4], [3, 2], [4, -1]]);
+// (b) 3 empatam em 1º -> 3,33 cada
+r = m.scorePartyRound([E(ev(9)), E(ev(9)), E(ev(9))]);
+assert.ok(r.every(x => x.place === 1 && Math.abs(x.points - 10 / 3) < 1e-9));
+// (c) último lugar sozinho em jogo de 4 -> -1
+r = m.scorePartyRound([E(ev(9)), E(ev(5)), E(ev(3)), E(ev(1))]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[1, 5], [2, 3], [3, 2], [4, -1]]);
+// (d) 2 empatam em 3º em 4 jogadores -> 1,5 cada (média da tabela, sem o -1)
+r = m.scorePartyRound([E(ev(9)), E(ev(5)), E(ev(2)), E(ev(2))]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[1, 5], [2, 3], [3, 1.5], [3, 1.5]]);
+// (e) escolhas idênticas dividem os pontos (não há desempate por carta menor)
+r = m.scorePartyRound([E(ev(9)), E(ev(9))]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[1, 4], [1, 4]]);
+// (f) sem escolha -> pontos de último E colocação de último (nº de jogadores)
+r = m.scorePartyRound([E(ev(9)), { ev: null, picks: [] }, { ev: null, picks: [] }]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[1, 5], [3, -1], [3, -1]]);
+r = m.scorePartyRound([{ ev: null, picks: [] }, { ev: null, picks: [] }]);
+assert.deepStrictEqual(r.map(x => [x.place, x.points]), [[2, -1], [2, -1]]);
+// (g) tabela personalizada (1º = 10, último = -5) respeitada
+r = m.scorePartyRound([E(ev(9)), E(ev(1))], { first: 10, last: -5 });
+assert.deepStrictEqual(r.map(x => x.points), [10, -5]);
+// (h) escolha inválida de outro aparelho conta como 'não escolheu'
+assert.strictEqual(m.validPicks([0, 0]), false);
+assert.strictEqual(m.validPicks([0, 16]), false);
+assert.strictEqual(m.validPicks(['a', 1]), false);
+assert.strictEqual(m.validPicks([3, 7]), true);
+console.log('todos os testes de pontuação passaram');
 "
 ```
 
-Casos verificados: (a) 2 empatam em 1º → 4 e 4, próximo 3º; (b) 3 empatam em 1º → 3,33 cada; (c) último lugar em jogo de 4 → −1; (d) mesma mão, menor carta escolhida vence (carta 2 vence carta 3); (e) escolhas idênticas dividem os pontos; sem escolha → pontos de último; tabela personalizada (ex.: 1º = 10, último = −5) respeitada.
+Casos verificados: (a) 2 empatam em 1º → 4 e 4, próximo 3º; (b) 3 empatam em 1º → 3,33 cada; (c) último lugar sozinho em jogo de 4 → −1; (d) 2 empatam em 3º em 4 jogadores → 1,5 cada; (e) escolhas idênticas dividem os pontos (sem desempate por carta menor); (f) sem escolha → pontos de último e colocação de último; (g) tabela personalizada (ex.: 1º = 10, último = −5) respeitada; (h) escolha inválida (índice fora de 0–15, repetido ou não numérico) conta como “não escolheu”.
 
 ---
 
@@ -186,7 +215,7 @@ npx wrangler pages deploy . --project-name memorypoker
 
 ## Limitações conhecidas
 
-- **Jogar local:** depende do PeerJS (CDN `unpkg.com`) e do servidor público de sinalização do PeerJS, como o modo online. Os celulares precisam de internet para se conectar, mesmo estando no mesmo lugar. O anfitrião é o centro da sala: se ele fechar a aba, a sala acaba. Um convidado que desconectar no meio da rodada conta como “não escolheu” naquela rodada (o anfitrião pode continuar). Convidados devem entrar **antes** de a partida começar; entrar no meio da partida não é suportado.
+- **Jogar local:** depende do PeerJS (CDN `unpkg.com`) e do servidor público de sinalização do PeerJS, como o modo online. Os celulares precisam de internet para se conectar, mesmo estando no mesmo lugar. O anfitrião é o centro da sala: se ele fechar a aba, a sala acaba. Um convidado que desconectar no meio da rodada conta como “não escolheu” naquela rodada (o anfitrião pode continuar). Convidados devem entrar **antes** de a partida começar; quem tentar entrar no meio da partida é recusado e avisado para esperar a próxima sala.
 - **Online:** depende do PeerJS (CDN `unpkg.com`) e do servidor público de sinalização do PeerJS. Sem internet, ou se o serviço estiver fora do ar, o modo online não conecta — o jogo avisa e sugere o modo local. Não há servidor próprio nem persistência de salas: se o anfitrião fechar a aba, a sala acaba.
-- **Online:** o anfitrião é quem inicia as rodadas; o convidado aguarda. Se um jogador fechar a aba no meio da rodada, a partida online trava e precisa ser reiniciada.
+- **Online:** o anfitrião é quem inicia as rodadas; o convidado aguarda. Se um jogador fechar a aba no meio da escolha, a rodada é revelada com a escolha dele contando como “não escolheu” (a partida pode continuar, mas só o anfitrião inicia a próxima rodada).
 - O jogo não salva placar entre sessões (sem conta nem banco de dados).

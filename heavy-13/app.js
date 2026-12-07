@@ -73,8 +73,8 @@ function removeFromHand(game, playerIdx, card, chip) {
   if (p.chips[chip] > 0) p.chips[chip]--;
 }
 /* Coloca a pedra da jogada atual do jogador no suporte.
- * Estouro (>=13): penalidade = soma das pedras que já estavam no suporte;
- * a pedra do jogador fica sozinha no suporte. */
+ * Estouro (>=13): penalidade = 1 ponto por pedra que já estava no suporte
+ * (a pedra 0 também conta); a pedra do jogador fica sozinha no suporte. */
 function placeRock(game, playerIdx, stand) {
   var play = null;
   game.plays.forEach(function (pl) { if (pl.player === playerIdx) play = pl; });
@@ -83,22 +83,23 @@ function placeRock(game, playerIdx, stand) {
   var before = standTotal(game, stand);
   var player = game.players[playerIdx];
   if (before + card >= 13) {
-    player.penalties += before;
+    var count = game.stands[stand].rocks.length;
+    player.penalties += count;
     player.busts++;
     game.stands[stand].rocks = [{ player: playerIdx, value: card }];
-    return { bust: true, penalty: before, before: before, after: card, card: card, stand: stand };
+    return { bust: true, penalty: count, before: before, after: card, card: card, stand: stand };
   }
   game.stands[stand].rocks.push({ player: playerIdx, value: card });
   return { bust: false, penalty: 0, before: before, after: before + card, card: card, stand: stand };
 }
 /* Melhor suporte para um arco-íris: o que deixa o total mais perto de 13
- * sem estourar; se todos estouram, o de menor penalidade. */
+ * sem estourar; se todos estouram, o de menor penalidade (1 ponto por pedra). */
 function botChooseStand(game, playerIdx, card) {
   var best = null;
   STANDS.forEach(function (stand) {
     var total = standTotal(game, stand);
     var bust = total + card >= 13;
-    var score = bust ? 500 + total : (13 - (total + card)) * 4;
+    var score = bust ? 500 + game.stands[stand].rocks.length : (13 - (total + card)) * 4;
     if (!best || score < best.score) best = { stand: stand, score: score, bust: bust };
   });
   return best.stand;
@@ -113,7 +114,7 @@ function botChoose(game, playerIdx, rng) {
       var stand = chip === 'rainbow' ? botChooseStand(game, playerIdx, card) : chip;
       var total = standTotal(game, stand);
       var bust = total + card >= 13;
-      var score = bust ? 500 + total * 10 : (13 - (total + card)) * 4 + rng() * 6;
+      var score = bust ? 500 + game.stands[stand].rocks.length * 10 : (13 - (total + card)) * 4 + rng() * 6;
       if (chip === 'rainbow') score += 6; // guarda a flexibilidade quando dá
       if (!best || score < best.score) best = { player: playerIdx, card: card, chip: chip, score: score };
     });
@@ -159,7 +160,7 @@ function simulateRound(game, rng) {
     var play = null;
     game.plays.forEach(function (pl) { if (pl.player === idx) play = pl; });
     var stand = play.chip === 'rainbow' ? botChooseStand(game, idx, play.card) : play.chip;
-    if (!passedSet[idx] && botShouldPass(game, idx, play, stand, rng)) {
+    if (queue.length > 0 && !passedSet[idx] && botShouldPass(game, idx, play, stand, rng)) {
       passedSet[idx] = true; game.players[idx].passed = true; deferred.push(idx);
       events.push({ player: idx, action: 'pass' });
       continue;
@@ -219,7 +220,10 @@ if (typeof document !== 'undefined') {
     $('stands').innerHTML = STANDS.map(function (s) {
       var total = standTotal(game, s);
       var rocks = game.stands[s].rocks.map(function (r) {
-        return '<span class="rock" title="' + game.players[r.player].name + '">' + r.value + '</span>';
+        var nm = game.players[r.player].name.replace(/^Robô\s+/, '');
+        var initial = nm.charAt(0).toUpperCase();
+        return '<span class="rock owner-' + r.player + '" title="' + game.players[r.player].name + '">' +
+          r.value + '<span class="rock-owner">' + initial + '</span></span>';
       }).join('') || '<span class="hint">vazio</span>';
       return '<div class="stand ' + s + (bustStand === s ? ' bust' : '') + '">' +
         '<div class="stand-name">' + STAND_NAMES[s] + '</div>' +
@@ -245,7 +249,7 @@ if (typeof document !== 'undefined') {
     var order = computePlacementOrder(game.plays, game.startPlayer);
     $('order-list').innerHTML = order.map(function (pl) {
       var cls = placedSet[pl.player] ? 'done' : (pl.player === currentIdx ? 'current' : '');
-      var val = placedSet[pl.player] ? pl.card : '?';
+      var val = pl.card; // na revelação, pedra e ficha de todos são mostradas
       var mark = placedSet[pl.player] ? ' ✓' : (passedSet[pl.player] ? ' (passou)' : '');
       return '<li class="' + cls + '">' + game.players[pl.player].name + ' — pedra ' + val +
         ' <span class="chip-dot">' + chipLabel(pl.chip) + '</span>' + mark + '</li>';
@@ -322,7 +326,7 @@ if (typeof document !== 'undefined') {
     queue = computePlacementOrder(game.plays, game.startPlayer).map(function (pl) { return pl.player; });
     setPhase('Colocação — arco-íris primeiro, depois do número maior para o menor');
     renderAll();
-    setTimeout(advancePlacement, 700);
+    placeTimer = setTimeout(advancePlacement, 700);
   }
 
   function takeNext() {
@@ -342,7 +346,7 @@ if (typeof document !== 'undefined') {
     var p = game.players[currentIdx], play = playOf(currentIdx);
     if (p.isBot) {
       var stand = play.chip === 'rainbow' ? botChooseStand(game, currentIdx, play.card) : play.chip;
-      if (!passedSet[currentIdx] && botShouldPass(game, currentIdx, play, stand)) {
+      if (queue.length > 0 && !passedSet[currentIdx] && botShouldPass(game, currentIdx, play, stand)) {
         passedSet[currentIdx] = true; p.passed = true; deferred.push(currentIdx);
         roundEvents.push({ text: '⏭️ ' + p.name + ' passou a vez (vai colocar depois).' });
         $('place-info').textContent = p.name + ' passou a vez.';
@@ -367,7 +371,7 @@ if (typeof document !== 'undefined') {
       b.addEventListener('click', function () { doPlace(0, s); });
       actions.appendChild(b);
     });
-    if (!passedSet[0]) {
+    if (queue.length > 0 && !passedSet[0]) {
       var pass = document.createElement('button');
       pass.type = 'button'; pass.className = 'btn btn-outline btn-big';
       pass.textContent = '⏭️ Passar (colocar depois — só 1 vez por rodada)';
@@ -440,6 +444,7 @@ if (typeof document !== 'undefined') {
   }
 
   function startGame() {
+    if (placeTimer) { clearTimeout(placeTimer); placeTimer = null; }
     var name = ($('name-human').value || 'Você').trim() || 'Você';
     var n = parseInt($('player-count').value, 10) || 7;
     game = newGame(n, name);

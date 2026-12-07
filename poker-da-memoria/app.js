@@ -92,46 +92,47 @@ function compareHands(a, b) {
 }
 
 /* ---------- Pontuação do modo "Jogar local" ---------- */
-// Menor carta entre as 2 escolhidas (usada no desempate).
-function smallestPickedRank(board, picks) {
-  if (!board || !picks || picks.length !== 2) return null;
-  const a = board[picks[0]], b = board[picks[1]];
-  if (!a || !b) return null;
-  return Math.min(a.rank, b.rank);
-}
-// Desempate do modo local: mão de pôquer, depois kickers, depois
-// "carta menor" — quem tem a menor carta escolhida vence.
+// Desempate do modo local: mão de pôquer e kickers, como no programa.
+// Mãos idênticas empatam de verdade e dividem os pontos — não há
+// desempate por "carta menor": no mesmo tabuleiro e com as mesmas
+// comunitárias, mãos empatadas sempre têm as mesmas cartas, então a
+// menor carta escolhida nunca desempataria nada.
 function comparePartyHands(a, b) {
-  const c = compareHands(a.ev, b.ev);
-  if (c !== 0) return c;
-  const aMin = a.minRank != null ? a.minRank : smallestPickedRank(a.board, a.picks);
-  const bMin = b.minRank != null ? b.minRank : smallestPickedRank(b.board, b.picks);
-  if (aMin == null || bMin == null) return 0;
-  if (aMin !== bMin) return aMin < bMin ? 1 : -1;
-  return 0;
+  return compareHands(a.ev, b.ev);
 }
 const DEFAULT_SCORING = { first: 5, second: 3, third: 2, fourth: 1, middle: 0, last: -1 };
-function pointsForPlace(place, total, scoring) {
+// Pontos da tabela por colocação, sem o ajuste de último lugar.
+function tablePointsForPlace(place, scoring) {
   const s = Object.assign({}, DEFAULT_SCORING, scoring || {});
   if (place === 1) return s.first;
-  if (place === total && total > 1) return s.last;
   if (place === 2) return s.second;
   if (place === 3) return s.third;
   if (place === 4) return s.fourth;
   return s.middle;
 }
+// Pontos de quem termina SOZINHO numa colocação. O valor de último
+// lugar só vale para quem fica sozinho em último; num empate, a média
+// usa os valores da tabela (ver scorePartyRound).
+function pointsForPlace(place, total, scoring) {
+  const s = Object.assign({}, DEFAULT_SCORING, scoring || {});
+  if (place === total && total > 1) return s.last;
+  return tablePointsForPlace(place, s);
+}
 // entries: [{ ev, picks, board, hasPick? }] — hasPick falso = não escolheu.
 // Retorna, na mesma ordem de entrada, { place, points } por jogador.
-// Empate divide a média dos pontos das colocações empatadas; o próximo
-// jogador fica na colocação seguinte (ex.: 2 empatam em 1º → 4 pts cada,
-// o próximo é 3º). Quem não escolheu fica em último e leva os pontos de último.
+// Empate divide a média dos pontos DA TABELA das colocações empatadas;
+// o próximo jogador fica na colocação seguinte (ex.: 2 empatam em 1º →
+// 4 pts cada, o próximo é 3º). O valor de último lugar (−1) só vale
+// para quem fica SOZINHO em último — num empate que inclua as últimas
+// colocações, a média usa a tabela (ex.: 2 empatam em 3º em 4 jogadores
+// → (2+1)/2 = 1,5 cada). Quem não escolheu fica em último (colocação =
+// nº de jogadores) e leva os pontos de último lugar.
 function scorePartyRound(entries, scoring) {
   const s = Object.assign({}, DEFAULT_SCORING, scoring || {});
   const total = entries.length;
   const out = entries.map((e, i) => ({
     ...e, _idx: i,
     hasPick: !!(e.picks && e.picks.length === 2 && e.ev),
-    minRank: smallestPickedRank(e.board, e.picks),
   }));
   const result = new Array(total);
   const valid = out.filter(e => e.hasPick).sort((a, b) => comparePartyHands(b, a));
@@ -141,14 +142,23 @@ function scorePartyRound(entries, scoring) {
     let j = i + 1;
     while (j < valid.length && comparePartyHands(valid[i], valid[j]) === 0) j++;
     const group = valid.slice(i, j);
-    let sum = 0;
-    for (let p = place; p < place + group.length; p++) sum += pointsForPlace(p, total, s);
-    const avg = sum / group.length;
-    group.forEach(e => { result[e._idx] = { ...e, place, points: avg }; });
+    let points;
+    if (group.length === 1) {
+      // Sozinho na colocação: vale o ajuste de último lugar.
+      points = pointsForPlace(place, total, s);
+    } else {
+      // Empate: média dos valores da TABELA — o −1 de último lugar
+      // não entra na média.
+      let sum = 0;
+      for (let p = place; p < place + group.length; p++) sum += tablePointsForPlace(p, s);
+      points = sum / group.length;
+    }
+    group.forEach(e => { result[e._idx] = { ...e, place, points }; });
     place += group.length;
     i = j;
   }
-  const lastPlace = valid.length === 0 ? 1 : valid.length + 1;
+  // Quem não escolheu fica em último: a colocação é o nº de jogadores.
+  const lastPlace = total;
   noPick.forEach(e => { result[e._idx] = { ...e, place: lastPlace, points: s.last }; });
   return result;
 }
@@ -198,9 +208,19 @@ function isValidRoomCode(code) {
   return typeof code === 'string' && /^[0-9]{4}$/.test(code);
 }
 
+// Escolha válida recebida de outro aparelho: exatamente 2 índices
+// distintos, inteiros, de 0 a 15 (as 16 posições do tabuleiro).
+// Qualquer outra coisa é tratada como "não escolheu".
+function validPicks(p) {
+  return Array.isArray(p) && p.length === 2
+    && Number.isInteger(p[0]) && Number.isInteger(p[1])
+    && p[0] >= 0 && p[0] < 16 && p[1] >= 0 && p[1] < 16
+    && p[0] !== p[1];
+}
+
 // Exporta o avaliador para testes em Node (no navegador, module não existe).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { evaluateHand, compareHands, bestPick, botPick, makeDeck, shuffle, soloPoints, smallestPickedRank, comparePartyHands, pointsForPlace, scorePartyRound, DEFAULT_SCORING, genCode, isValidRoomCode };
+  module.exports = { evaluateHand, compareHands, bestPick, botPick, makeDeck, shuffle, soloPoints, comparePartyHands, tablePointsForPlace, pointsForPlace, scorePartyRound, DEFAULT_SCORING, genCode, isValidRoomCode, validPicks };
 }
 
 /* ============================================================
@@ -219,6 +239,8 @@ if (typeof document !== 'undefined') {
     // online
     peer: null, conn: null, isHost: false, onlineReady: false, roomCode: '',
     otherReady: false, iAmReady: false, onlinePicks: {}, pickSent: false,
+    revealedRound: 0, // rodada já revelada (ignora 'reveal' duplicado)
+    ignoreConnClose: false, // true enquanto a conexão é fechada de propósito
     // jogar local (party)
     party: null, // { role, code, myId, myName, hostPlays, memorizeSeconds, pickSeconds, scoring, guests:[{id,name,conn?}], pickedBy:{}, hostPickDone:false }
     partyConns: {}, // id -> PeerJS connection (só no anfitrião)
@@ -243,8 +265,14 @@ if (typeof document !== 'undefined') {
   }
   function clearTimer() { if (G.timerId) { clearInterval(G.timerId); G.timerId = null; } }
   function startTimer(seconds, onTimeout) {
+    startTimerUntil(Date.now() + seconds * 1000, seconds, onTimeout);
+  }
+  // Timer a partir de um prazo absoluto (ms desde epoch): anfitrião e
+  // convidado contam o mesmo fim, em vez de cada um contar a partir do
+  // momento em que a mensagem chegou.
+  function startTimerUntil(endMs, totalSeconds, onTimeout) {
     clearTimer();
-    G.timerTotal = seconds; G.timerEnd = Date.now() + seconds * 1000;
+    G.timerTotal = totalSeconds; G.timerEnd = endMs;
     const bar = $('timer-bar');
     const tick = () => {
       const left = Math.max(0, Math.ceil((G.timerEnd - Date.now()) / 1000));
@@ -376,7 +404,7 @@ if (typeof document !== 'undefined') {
     G.board = deck.slice(0, 16);
     G.community = deck.slice(16, 19);
     G.picks = [[], []]; G.currentPicks = []; G.onlinePicks = {}; G.pickSent = false;
-    G.iAmReady = false; G.otherReady = false;
+    G.iAmReady = false; G.otherReady = false; G.revealedRound = 0;
     $('reveal').classList.add('hidden');
     $('btn-next-round').classList.add('hidden');
     $('btn-new-game').classList.add('hidden');
@@ -392,6 +420,7 @@ if (typeof document !== 'undefined') {
     if (sendToPeer) sendPeer({
       type: 'start-round', board: G.board, community: G.community,
       round: G.round, totalRounds: G.totalRounds,
+      memorizeDeadline: G.timerEnd, // convidado conta o mesmo fim
       names: G.players.map(p => p.name),
       scores: G.players.map(p => p.score),
     });
@@ -432,7 +461,7 @@ if (typeof document !== 'undefined') {
     showScreen('hide');
   }
 
-  function startPickFor(playerIdx) {
+  function startPickFor(playerIdx, deadlineMs) {
     G.phase = 'pick';
     G.pickerIndex = playerIdx;
     G.currentPicks = [];
@@ -445,8 +474,9 @@ if (typeof document !== 'undefined') {
     const who = G.mode === 'solo' ? 'Sua vez' : `Vez de ${G.players[playerIdx].name}`;
     setPhase(`${who} — escolha 2 cartas em até 60 s.`);
     $('board-hint').textContent = 'Toque em 2 cartas (A–P). Toque novamente para desfazer.';
-    startTimer(PICK_SECONDS, () => onPickTimeout());
-    if (G.mode === 'online') sendPeer({ type: 'start-pick' });
+    if (deadlineMs) startTimerUntil(deadlineMs, PICK_SECONDS, () => onPickTimeout());
+    else startTimer(PICK_SECONDS, () => onPickTimeout());
+    if (G.mode === 'online') sendPeer({ type: 'start-pick', pickDeadline: G.timerEnd });
   }
 
   function togglePick(i) {
@@ -654,10 +684,9 @@ if (typeof document !== 'undefined') {
 
   function quitToMenu() {
     clearTimer();
-    if (G.conn) { try { G.conn.close(); } catch (e) {} }
-    if (G.peer) { try { G.peer.destroy(); } catch (e) {} }
-    G.peer = null; G.conn = null; G.onlineReady = false; G.isHost = false;
     G.party = null; G.partyConns = {};
+    destroyPeer();
+    G.isHost = false;
     $('scoreboard').classList.remove('hidden');
     $('party-leaderboard').classList.add('hidden');
     $('role-banner').classList.add('hidden');
@@ -709,8 +738,10 @@ if (typeof document !== 'undefined') {
     const st = $('party-status');
     if (st) st.textContent = `${guests.length} jogador(es) na sala. Configure e toque em “Começar o jogo”.`;
   }
-  function partyCreateHost() {
+  function partyCreateHost(attempt) {
     if (!peerAvailable()) { partyShowError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
+    attempt = attempt || 0;
+    destroyPeer(); // criar duas vezes não pode vazar o Peer anterior
     const code = genCode();
     const myName = ($('name-p1').value || 'Anfitrião').trim() || 'Anfitrião';
     const cfg = partyReadConfig();
@@ -736,13 +767,22 @@ if (typeof document !== 'undefined') {
       conn.on('close', () => partyGuestDisconnected(conn));
       conn.on('error', () => partyGuestDisconnected(conn));
     });
-    G.peer.on('error', (err) => partyShowError('Erro ao criar sala (' + (err && err.type ? err.type : 'conexão') + '). Tente novamente ou use o modo local.'));
+    G.peer.on('error', (err) => {
+      // Código já em uso (só 10.000 códigos): tenta outro, sem assustar.
+      if (err && err.type === 'unavailable-id' && attempt < 3) {
+        $('party-status').textContent = 'Código em uso, tentando outro…';
+        partyCreateHost(attempt + 1);
+        return;
+      }
+      partyShowError('Não foi possível criar a sala. Verifique a internet e tente novamente.');
+    });
     renderPartyLobby();
   }
   function partyJoinRoom() {
     if (!peerAvailable()) { partyShowError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
     const code = ($('party-join-code').value || '').trim();
     if (!isValidRoomCode(code)) { partyShowError('Digite um código válido de 4 dígitos.'); return; }
+    destroyPeer(); // entrar duas vezes não pode vazar o Peer anterior
     const myName = ($('name-p1').value || 'Jogador').trim() || 'Jogador';
     const myId = 'g' + Math.random().toString(36).slice(2, 8);
     G.party = {
@@ -753,14 +793,24 @@ if (typeof document !== 'undefined') {
     };
     G.roomCode = code; G.isHost = false; G.mode = 'party';
     $('party-error').classList.add('hidden');
-    $('party-status').textContent = 'Conectando à sala…';
+    const joinStatus = $('party-join-status');
+    joinStatus.textContent = 'Conectando à sala…';
+    joinStatus.classList.remove('hidden');
     try {
       G.peer = new Peer();
       G.peer.on('open', () => {
         G.conn = G.peer.connect('memorypoker-local-' + code, { reliable: true });
-        G.conn.on('open', () => sendPeer({ type: 'party-hello', id: myId, name: myName }));
+        G.conn.on('open', () => {
+          sendPeer({ type: 'party-hello', id: myId, name: myName });
+          // A tela de espera aparece quando a conexão abre — não por
+          // tempo fixo, que podia não aparecer nunca.
+          $('wait-code').textContent = G.party.code;
+          $('wait-name').textContent = G.party.myName;
+          showScreen('wait');
+        });
         G.conn.on('data', (msg) => partyGuestOnData(msg));
         G.conn.on('close', () => {
+          if (G.ignoreConnClose) return;
           if (G.phase !== 'setup' || !$('screen-wait').classList.contains('hidden')) {
             if (G.phase !== 'setup') { toast('O anfitrião desconectou. A sala foi encerrada.'); quitToMenu(); }
             else { showScreen('setup'); partyShowError('Não foi possível entrar na sala. Confira o código.'); }
@@ -775,6 +825,12 @@ if (typeof document !== 'undefined') {
   function partyHostOnData(conn, msg) {
     if (!msg || typeof msg !== 'object' || !G.party) return;
     if (msg.type === 'party-hello') {
+      // Só entra antes de a partida começar; no meio da partida, recusa.
+      if (G.phase !== 'setup') {
+        try { conn.send({ type: 'party-reject', reason: 'match-started' }); } catch (e) {}
+        try { conn.close(); } catch (e) {}
+        return;
+      }
       const id = String(msg.id || '');
       const name = String(msg.name || 'Jogador').slice(0, 20);
       if (!id) return;
@@ -794,7 +850,9 @@ if (typeof document !== 'undefined') {
     if (msg.type === 'party-pick') {
       const id = String(msg.id || '');
       if (!G.players.some(p => p.id === id)) return;
-      G.party.pickedBy[id] = Array.isArray(msg.picks) ? msg.picks.slice(0, 2) : [];
+      // Escolha inválida (fora de 0–15, repetida ou não numérica) conta
+      // como "não escolheu" — nunca quebra a revelação.
+      G.party.pickedBy[id] = validPicks(msg.picks) ? msg.picks.slice() : [];
       renderPickStatus();
       partyBroadcast({ type: 'party-picked-status', pickedIds: Object.keys(G.party.pickedBy) });
       partyMaybeReveal();
@@ -855,11 +913,12 @@ if (typeof document !== 'undefined') {
     G.phase = 'memorize';
     partySetPhase('Memorize as cartas! Olhem para esta tela.');
     showScreen('game');
-    startTimer(cfg.memorizeSeconds, () => partyEndMemorize());
+    const memorizeDeadline = Date.now() + cfg.memorizeSeconds * 1000;
+    startTimerUntil(memorizeDeadline, cfg.memorizeSeconds, () => partyEndMemorize());
     // Convidados recebem TUDO, menos o tabuleiro (nunca veem as cartas).
     partyBroadcast({
       type: 'party-start-round', round: G.round, totalRounds: G.totalRounds,
-      community: G.community,
+      community: G.community, memorizeDeadline,
       players: G.players.map(p => ({ id: p.id, name: p.name, score: p.score, isHost: !!p.isHost })),
       config: cfg,
     });
@@ -870,10 +929,12 @@ if (typeof document !== 'undefined') {
     clearTimer();
     partyStartPick();
   }
-  function partyStartPick() {
+  function partyStartPick(pickDeadline) {
     const cfg = partyConfig();
     const isHost = G.party.role === 'host';
     const hostPlays = !!G.party.hostPlays;
+    // Prazo absoluto compartilhado: todos contam o mesmo fim.
+    const end = pickDeadline || (Date.now() + cfg.pickSeconds * 1000);
     renderCommunity(true);
     $('btn-ready').classList.add('hidden');
     $('guest-memorize').classList.add('hidden');
@@ -886,8 +947,8 @@ if (typeof document !== 'undefined') {
       renderBoard(false, false);
       $('btn-confirm-pick').classList.add('hidden');
       renderPickStatus();
-      startTimer(cfg.pickSeconds, () => partyPickTimeout());
-      partyBroadcast({ type: 'party-pick-start', community: G.community });
+      startTimerUntil(end, cfg.pickSeconds, () => partyPickTimeout());
+      partyBroadcast({ type: 'party-pick-start', community: G.community, pickDeadline: end });
       return;
     }
     G.phase = 'pick';
@@ -898,10 +959,10 @@ if (typeof document !== 'undefined') {
     $('board-hint').textContent = 'Toque em 2 cartas (A–P). Toque novamente para desfazer.';
     renderPickStatus();
     if (isHost) {
-      startTimer(cfg.pickSeconds, () => partyPickTimeout());
-      partyBroadcast({ type: 'party-pick-start', community: G.community });
+      startTimerUntil(end, cfg.pickSeconds, () => partyPickTimeout());
+      partyBroadcast({ type: 'party-pick-start', community: G.community, pickDeadline: end });
     } else {
-      startTimer(cfg.pickSeconds, () => partyGuestPickTimeout());
+      startTimerUntil(end, cfg.pickSeconds, () => partyGuestPickTimeout());
     }
   }
   function partyGuestPickTimeout() {
@@ -972,7 +1033,7 @@ if (typeof document !== 'undefined') {
       id: s.id, name: s.name, place: s.place, points: s.points,
       total: (G.players.find(x => x.id === s.id) || { score: 0 }).score,
       picks: s.picks, handName: s.ev ? s.ev.name : null, cards: s.cards,
-      minRank: s.minRank, hasPick: s.hasPick,
+      hasPick: s.hasPick,
     }));
     renderPartyReveal(results);
     partyBroadcast({
@@ -1023,8 +1084,8 @@ if (typeof document !== 'undefined') {
       ? `🏆 ${winners[0].name} venceu a rodada!`
       : `🤝 Empate na rodada: ${winners.map(w => w.name).join(' e ')}!`;
     $('reveal').classList.remove('hidden');
-    partySetPhase('Rodada revelada — Desempate: carta menor');
-    $('board-hint').textContent = 'Desempate: mão de pôquer, depois kickers, depois a menor carta escolhida. Empate divide os pontos.';
+    partySetPhase('Rodada revelada');
+    $('board-hint').textContent = 'Desempate: mão de pôquer e kickers. Mãos idênticas dividem os pontos.';
     renderLeaderboard(); renderRoleBanner();
     showScreen('game');
   }
@@ -1045,6 +1106,12 @@ if (typeof document !== 'undefined') {
   }
   function partyGuestOnData(msg) {
     if (!msg || typeof msg !== 'object' || !G.party) return;
+    if (msg.type === 'party-reject') {
+      // O anfitrião recusou: a partida já começou.
+      quitToMenu();
+      partyShowError('A partida já começou — espere ela terminar e peça ao anfitrião para criar uma nova sala.');
+      return;
+    }
     if (msg.type === 'party-lobby') {
       G.players = (msg.players || []).map(p => ({ id: p.id, name: p.name, score: p.score || 0, isHost: !!p.isHost }));
       if (msg.config) {
@@ -1082,7 +1149,8 @@ if (typeof document !== 'undefined') {
       G.phase = 'memorize';
       partySetPhase('Olhe para a tela principal para memorizar');
       showScreen('game');
-      startTimer(G.party.memorizeSeconds, () => {
+      const memorizeEnd = msg.memorizeDeadline || (Date.now() + G.party.memorizeSeconds * 1000);
+      startTimerUntil(memorizeEnd, G.party.memorizeSeconds, () => {
         if (G.phase === 'memorize') {
           G.phase = 'memorize-done';
           partySetPhase('Tempo de memorização acabou — aguardando o anfitrião liberar a escolha…');
@@ -1093,7 +1161,7 @@ if (typeof document !== 'undefined') {
     if (msg.type === 'party-pick-start') {
       if (msg.community) G.community = msg.community;
       clearTimer();
-      partyStartPick();
+      partyStartPick(msg.pickDeadline);
       return;
     }
     if (msg.type === 'party-picked-status') {
@@ -1133,6 +1201,16 @@ if (typeof document !== 'undefined') {
     el.textContent = msg; el.classList.remove('hidden');
   }
   function peerAvailable() { return typeof Peer !== 'undefined'; }
+  // Fecha a conexão/Peer anterior sem disparar os tratadores de
+  // "o outro jogador desconectou" — evita vazar o Peer ao criar uma
+  // sala duas vezes e avisos falsos ao sair de propósito.
+  function destroyPeer() {
+    G.ignoreConnClose = true;
+    if (G.conn) { try { G.conn.close(); } catch (e) {} }
+    if (G.peer) { try { G.peer.destroy(); } catch (e) {} }
+    G.conn = null; G.peer = null; G.onlineReady = false;
+    setTimeout(() => { G.ignoreConnClose = false; }, 1000);
+  }
   function sendPeer(msg) {
     if (G.conn && G.conn.open) { try { G.conn.send(msg); } catch (e) { /* conexão caiu */ } }
   }
@@ -1144,14 +1222,30 @@ if (typeof document !== 'undefined') {
     });
     G.conn.on('data', onPeerData);
     G.conn.on('close', () => {
+      if (G.ignoreConnClose) return;
       G.onlineReady = false;
       showOnlineError('O outro jogador desconectou. Você pode continuar no modo local.');
       toast('Jogador online desconectou.');
+      // Se sumir no meio da escolha, não trava: quem falta conta como
+      // "não escolheu" e a rodada é revelada.
+      if (G.phase === 'pick') {
+        const other = G.isHost ? 1 : 0;
+        G.onlinePicks[other] = [];
+        if (G.isHost) maybeRevealOnline();
+        else {
+          // Anfitrião sumiu: revela localmente com a própria escolha.
+          G.picks = [G.onlinePicks[0] || [], G.onlinePicks[1] || []];
+          if (G.picks[1].length === 0 && G.currentPicks.length === 2) G.picks[1] = G.currentPicks.slice();
+          revealRound();
+        }
+      }
     });
     G.conn.on('error', () => showOnlineError('Erro na conexão online. Tente outro código ou jogue no mesmo aparelho.'));
   }
-  function createHost() {
+  function createHost(attempt) {
     if (!peerAvailable()) { showOnlineError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
+    attempt = attempt || 0;
+    destroyPeer(); // criar duas vezes não pode vazar o Peer anterior
     G.roomCode = genCode(); G.isHost = true;
     $('room-code').textContent = G.roomCode;
     $('host-info').classList.remove('hidden');
@@ -1161,12 +1255,21 @@ if (typeof document !== 'undefined') {
     } catch (e) { showOnlineError('Não foi possível criar a sala. Verifique a internet e tente de novo.'); return; }
     G.peer.on('open', () => { $('online-status').textContent = `Sala ${G.roomCode} criada. Compartilhe o código e aguarde…`; });
     G.peer.on('connection', (conn) => { G.conn = conn; setupConn(); });
-    G.peer.on('error', (err) => showOnlineError('Erro ao criar sala (' + (err && err.type ? err.type : 'conexão') + '). Tente novamente ou use o modo local.'));
+    G.peer.on('error', (err) => {
+      // Código já em uso (só 10.000 códigos): tenta outro, sem assustar.
+      if (err && err.type === 'unavailable-id' && attempt < 3) {
+        $('online-status').textContent = 'Código em uso, tentando outro…';
+        createHost(attempt + 1);
+        return;
+      }
+      showOnlineError('Não foi possível criar a sala. Verifique a internet e tente novamente.');
+    });
   }
   function joinRoom() {
     if (!peerAvailable()) { showOnlineError('PeerJS não carregou (sem internet ou CDN bloqueado). Use o modo no mesmo aparelho.'); return; }
     const code = ($('join-code').value || '').trim();
     if (!isValidRoomCode(code)) { showOnlineError('Digite um código válido de 4 dígitos.'); return; }
+    destroyPeer(); // entrar duas vezes não pode vazar o Peer anterior
     G.roomCode = code; G.isHost = false;
     $('online-status').textContent = 'Conectando à sala…';
     try {
@@ -1194,7 +1297,7 @@ if (typeof document !== 'undefined') {
       G.suddenDeath = G.round > msg.totalRounds;
       if (msg.names) G.players = msg.names.map((n, i) => ({ name: n, score: (msg.scores && msg.scores[i]) || 0 }));
       G.picks = [[], []]; G.currentPicks = []; G.onlinePicks = {}; G.pickSent = false;
-      G.iAmReady = false; G.otherReady = false; G.matchOver = false;
+      G.iAmReady = false; G.otherReady = false; G.matchOver = false; G.revealedRound = 0;
       $('reveal').classList.add('hidden');
       $('btn-next-round').classList.add('hidden');
       $('btn-new-game').classList.add('hidden');
@@ -1204,22 +1307,28 @@ if (typeof document !== 'undefined') {
       G.phase = 'memorize';
       setPhase('Memorize as 16 cartas!');
       showScreen('game');
-      startTimer(MEMORIZE_SECONDS, () => endMemorize());
+      const memorizeEnd = msg.memorizeDeadline || (Date.now() + MEMORIZE_SECONDS * 1000);
+      startTimerUntil(memorizeEnd, MEMORIZE_SECONDS, () => endMemorize());
       return;
     }
     if (msg.type === 'ready') { G.otherReady = true; maybeStartPickOnline(); return; }
     if (msg.type === 'start-pick') {
-      if (G.phase === 'memorize' || G.phase === 'memorize-done') { clearTimer(); renderCommunity(true); renderBoard(false, false); startPickFor(G.isHost ? 0 : 1); }
+      if (G.phase === 'memorize' || G.phase === 'memorize-done') { clearTimer(); renderCommunity(true); renderBoard(false, false); startPickFor(G.isHost ? 0 : 1, msg.pickDeadline); }
       return;
     }
     if (msg.type === 'pick') {
       const idx = G.isHost ? 1 : 0;
-      G.onlinePicks[idx] = msg.picks || [];
+      // Escolha inválida (fora de 0–15, repetida ou não numérica) conta
+      // como "não escolheu" — nunca quebra a revelação.
+      G.onlinePicks[idx] = validPicks(msg.picks) ? msg.picks.slice() : [];
       if (G.isHost) maybeRevealOnline();
       return;
     }
     if (msg.type === 'reveal') {
+      // 'reveal' duplicado (retransmissão) não pode pontuar duas vezes.
+      if (G.revealedRound === G.round) return;
       if (G.phase === 'pick' || G.phase === 'reveal') {
+        G.revealedRound = G.round;
         clearTimer();
         G.picks = msg.picks || [[], []];
         // Se o convidado ainda não tinha enviado a própria escolha, usa a local.
@@ -1232,7 +1341,21 @@ if (typeof document !== 'undefined') {
   }
 
   /* ---------- Ligações da tela de setup ---------- */
+  // A nota de tempos acompanha a configuração do modo Jogar local.
+  function updateTimersNote() {
+    const el = $('timers-note'); if (!el) return;
+    if ($('mode').value === 'party') {
+      const cfg = partyReadConfig();
+      el.textContent = `⏱️ Memorização: ${cfg.memorizeSeconds} s • Escolha: ${cfg.pickSeconds} s por jogador`;
+    } else {
+      el.textContent = '⏱️ Memorização: 20 s • Escolha: 60 s por jogador';
+    }
+  }
+  ['cfg-memorize', 'cfg-pick'].forEach(id => {
+    const el = $(id); if (el) el.addEventListener('input', updateTimersNote);
+  });
   $('mode').addEventListener('change', () => {
+    updateTimersNote();
     const m = $('mode').value;
     $('online-box').classList.toggle('hidden', m !== 'online');
     $('party-box').classList.toggle('hidden', m !== 'party');
@@ -1253,15 +1376,7 @@ if (typeof document !== 'undefined') {
   });
   $('btn-party-join').addEventListener('click', () => {
     partyJoinRoom();
-    // A tela de espera aparece quando a conexão abrir e o anfitrião
-    // responder; se falhar, o erro aparece na party-box.
-    setTimeout(() => {
-      if (G.party && G.party.role === 'guest' && G.conn) {
-        $('wait-code').textContent = G.party.code;
-        $('wait-name').textContent = G.party.myName;
-        showScreen('wait');
-      }
-    }, 800);
+    // A tela de espera aparece quando a conexão abrir (em partyJoinRoom).
   });
   $('btn-wait-quit').addEventListener('click', quitToMenu);
   $('btn-host').addEventListener('click', () => {
@@ -1300,4 +1415,5 @@ if (typeof document !== 'undefined') {
 
   // Estado inicial
   $('field-p2').classList.remove('hidden');
+  updateTimersNote();
 }

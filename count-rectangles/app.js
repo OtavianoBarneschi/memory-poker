@@ -7,6 +7,22 @@
    contígua (r1..r2, c1..c2), de qualquer tamanho.
    ============================================================ */
 
+/** Soma prefixada 2D: pref[r+1][c+1] = soma de grid[0..r][0..c]. */
+function buildPrefix(grid) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const pref = Array.from({ length: rows + 1 }, () => new Array(cols + 1).fill(0));
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      pref[r + 1][c + 1] = grid[r][c] + pref[r][c + 1] + pref[r + 1][c] - pref[r][c];
+    }
+  }
+  return pref;
+}
+function rectSumFromPref(pref, r1, c1, r2, c2) {
+  return pref[r2 + 1][c2 + 1] - pref[r1][c2 + 1] - pref[r2 + 1][c1] + pref[r1][c1];
+}
+
 /**
  * Conta quantos sub-retângulos da grade somam exatamente `target`.
  * @param {number[][]} grid - matriz de números (linhas x colunas)
@@ -17,23 +33,13 @@ function countRectangles(grid, target) {
   if (!Array.isArray(grid) || grid.length === 0 || !Array.isArray(grid[0]) || grid[0].length === 0) return 0;
   const rows = grid.length;
   const cols = grid[0].length;
-
-  // Soma prefixada: pref[r+1][c+1] = soma de grid[0..r][0..c]
-  const pref = Array.from({ length: rows + 1 }, () => new Array(cols + 1).fill(0));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      pref[r + 1][c + 1] = grid[r][c] + pref[r][c + 1] + pref[r + 1][c] - pref[r][c];
-    }
-  }
-  const rectSum = (r1, c1, r2, c2) =>
-    pref[r2 + 1][c2 + 1] - pref[r1][c2 + 1] - pref[r2 + 1][c1] + pref[r1][c1];
-
+  const pref = buildPrefix(grid);
   let count = 0;
   for (let r1 = 0; r1 < rows; r1++) {
     for (let r2 = r1; r2 < rows; r2++) {
       for (let c1 = 0; c1 < cols; c1++) {
         for (let c2 = c1; c2 < cols; c2++) {
-          if (rectSum(r1, c1, r2, c2) === target) count++;
+          if (rectSumFromPref(pref, r1, c1, r2, c2) === target) count++;
         }
       }
     }
@@ -41,44 +47,60 @@ function countRectangles(grid, target) {
   return count;
 }
 
-/** Devolve as coordenadas {r1,c1,r2,c2} de um retângulo que soma `target`, ou null. */
-function findExampleRect(grid, target) {
+/** Devolve TODOS os retângulos {r1,c1,r2,c2} que somam `target`, em ordem de varredura. */
+function findAllRects(grid, target) {
+  if (!Array.isArray(grid) || grid.length === 0 || !Array.isArray(grid[0]) || grid[0].length === 0) return [];
   const rows = grid.length;
   const cols = grid[0].length;
-  const pref = Array.from({ length: rows + 1 }, () => new Array(cols + 1).fill(0));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      pref[r + 1][c + 1] = grid[r][c] + pref[r][c + 1] + pref[r + 1][c] - pref[r][c];
-    }
-  }
+  const pref = buildPrefix(grid);
+  const out = [];
   for (let r1 = 0; r1 < rows; r1++) {
     for (let r2 = r1; r2 < rows; r2++) {
       for (let c1 = 0; c1 < cols; c1++) {
         for (let c2 = c1; c2 < cols; c2++) {
-          const sum = pref[r2 + 1][c2 + 1] - pref[r1][c2 + 1] - pref[r2 + 1][c1] + pref[r1][c1];
-          if (sum === target) return { r1, c1, r2, c2 };
+          if (rectSumFromPref(pref, r1, c1, r2, c2) === target) out.push({ r1, c1, r2, c2 });
         }
       }
     }
   }
-  return null;
+  return out;
+}
+
+/** Devolve as coordenadas {r1,c1,r2,c2} de um retângulo que soma `target`, ou null. */
+function findExampleRect(grid, target) {
+  const all = findAllRects(grid, target);
+  return all.length ? all[0] : null;
 }
 
 /* ---------------- Geração de tabuleiro ---------------- */
 
 const ROUNDS = [
-  { rows: 3, cols: 3, maxNum: 3, time: 60 },
-  { rows: 3, cols: 4, maxNum: 3, time: 60 },
-  { rows: 4, cols: 4, maxNum: 3, time: 75 },
-  { rows: 4, cols: 5, maxNum: 4, time: 75 },
-  { rows: 5, cols: 5, maxNum: 4, time: 90 },
+  { rows: 3, cols: 3, maxNum: 3, time: 45, zeroProb: 0.25, negProb: 0, minCount: 4 },
+  { rows: 3, cols: 4, maxNum: 3, time: 60, zeroProb: 0.25, negProb: 0, minCount: 5 },
+  { rows: 4, cols: 4, maxNum: 3, time: 75, zeroProb: 0.25, negProb: 0, minCount: 6 },
+  { rows: 4, cols: 5, maxNum: 4, time: 75, zeroProb: 0.25, negProb: 0.15, minCount: 8 },
+  { rows: 5, cols: 5, maxNum: 4, time: 90, zeroProb: 0.25, negProb: 0.15, minCount: 10 },
 ];
 const BASE_POINTS = 100;
 const TIME_BONUS_PER_SEC = 5;
 
-function randomGrid(rows, cols, maxNum) {
+/**
+ * Grade aleatória. Como no programa, células em branco valem 0 (~25%)
+ * e, nas rodadas finais, algumas células são negativas (-1 ou -2).
+ * `opts`: { zeroProb, negProb, negMax }.
+ */
+function randomGrid(rows, cols, maxNum, opts) {
+  opts = opts || {};
+  const zeroProb = opts.zeroProb != null ? opts.zeroProb : 0.25;
+  const negProb = opts.negProb || 0;
+  const negMax = opts.negMax || 2;
   return Array.from({ length: rows }, () =>
-    Array.from({ length: cols }, () => 1 + Math.floor(Math.random() * maxNum)));
+    Array.from({ length: cols }, () => {
+      const r = Math.random();
+      if (r < zeroProb) return 0;
+      if (r < zeroProb + negProb) return -(1 + Math.floor(Math.random() * negMax));
+      return 1 + Math.floor(Math.random() * maxNum);
+    }));
 }
 
 /** Soma de um sub-retângulo aleatório — garante que o alvo sempre tem solução. */
@@ -94,18 +116,26 @@ function randomSubRectSum(grid) {
   return sum;
 }
 
-/** Gera grade + alvo com contagem jogável (nem 0, nem enorme). */
+/** Gera grade + alvo com contagem jogável (nem pequena, nem enorme).
+ * Em ~25% das rodadas o alvo é 0 (só existe com zeros/negativos na
+ * grade). O teto de 40 protege contra explosão de contagem. */
 function generateRound(cfg) {
+  const minCount = cfg.minCount || 2;
   for (let attempt = 0; attempt < 200; attempt++) {
-    const grid = randomGrid(cfg.rows, cfg.cols, cfg.maxNum);
-    const target = randomSubRectSum(grid);
+    const grid = randomGrid(cfg.rows, cfg.cols, cfg.maxNum, cfg);
+    const target = Math.random() < 0.25 ? 0 : randomSubRectSum(grid);
     const count = countRectangles(grid, target);
-    if (count >= 2 && count <= 40) return { grid, target, count };
+    if (count >= minCount && count <= 40) return { grid, target, count, attempts: attempt + 1 };
   }
   // Fallback improvável: aceita o último sorteio mesmo fora da faixa.
-  const grid = randomGrid(cfg.rows, cfg.cols, cfg.maxNum);
-  const target = randomSubRectSum(grid);
-  return { grid, target, count: countRectangles(grid, target) };
+  const grid = randomGrid(cfg.rows, cfg.cols, cfg.maxNum, cfg);
+  const target = Math.random() < 0.25 ? 0 : randomSubRectSum(grid);
+  return { grid, target, count: countRectangles(grid, target), attempts: 200 };
+}
+
+/** Resposta válida: só dígitos (inteiro não-negativo). Rejeita "2.9", "1e2", "0x10". */
+function isValidAnswer(raw) {
+  return /^\d+$/.test(raw);
 }
 
 /* ---------------- Jogo (navegador) ---------------- */
@@ -122,9 +152,12 @@ if (typeof document !== 'undefined') {
     correct: 0,
     timeLeft: 0,
     timeLimit: 0,
+    deadline: 0, // Date.now() do fim da rodada — o tick deriva daqui
     timerId: null,
     answered: false,
     results: [], // { round, answer, correct, points }
+    allRects: [], // retângulos válidos da rodada (para navegar nos exemplos)
+    exampleIdx: 0,
   };
 
   function showScreen(name) {
@@ -159,14 +192,22 @@ if (typeof document !== 'undefined') {
     $('answer').disabled = false;
     $('btn-confirm').disabled = false;
     $('btn-confirm').classList.remove('hidden');
+    $('btn-giveup').classList.remove('hidden');
     $('btn-next').classList.add('hidden');
     $('btn-next').textContent = state.roundIndex + 1 < ROUNDS.length ? 'Próxima rodada →' : 'Ver resultado →';
+    $('example-nav').classList.add('hidden');
 
     renderGrid(grid);
     updateTimerUI();
     clearInterval(state.timerId);
-    state.timerId = setInterval(tick, 1000);
-    $('answer').focus();
+    // Prazo absoluto: o tempo restante é derivado dele a cada tick,
+    // então aba oculta ou setInterval atrasado não roubam nem dão tempo.
+    state.deadline = Date.now() + cfg.time * 1000;
+    state.timerId = setInterval(tick, 250);
+    // Abrir o teclado no celular cobriria o tabuleiro: só foca em tela larga.
+    if (window.matchMedia && window.matchMedia('(min-width: 700px)').matches) {
+      $('answer').focus();
+    }
   }
 
   function renderGrid(grid) {
@@ -186,13 +227,23 @@ if (typeof document !== 'undefined') {
   }
 
   function highlightExample() {
-    const ex = findExampleRect(state.grid, state.target);
-    if (!ex) return;
+    showExample(0);
+  }
+  // Destaca o retângulo válido nº `idx` e atualiza "Exemplo i de N".
+  function showExample(idx) {
+    const all = state.allRects;
+    if (!all.length) { $('example-nav').classList.add('hidden'); return; }
+    state.exampleIdx = Math.max(0, Math.min(idx, all.length - 1));
+    const ex = all[state.exampleIdx];
     document.querySelectorAll('.cell').forEach((cell) => {
       const r = +cell.dataset.r;
       const c = +cell.dataset.c;
-      if (r >= ex.r1 && r <= ex.r2 && c >= ex.c1 && c <= ex.c2) cell.classList.add('hit');
+      cell.classList.toggle('hit', r >= ex.r1 && r <= ex.r2 && c >= ex.c1 && c <= ex.c2);
     });
+    $('example-label').textContent = `Exemplo ${state.exampleIdx + 1} de ${all.length}`;
+    $('btn-ex-prev').disabled = state.exampleIdx === 0;
+    $('btn-ex-next').disabled = state.exampleIdx === all.length - 1;
+    $('example-nav').classList.remove('hidden');
   }
 
   function updateTimerUI() {
@@ -204,27 +255,37 @@ if (typeof document !== 'undefined') {
   }
 
   function tick() {
-    state.timeLeft--;
+    if (state.answered) return;
+    state.timeLeft = Math.max(0, Math.ceil((state.deadline - Date.now()) / 1000));
     updateTimerUI();
     if (state.timeLeft <= 0) {
       clearInterval(state.timerId);
       finishRound(null, true); // tempo esgotado
     }
   }
+  // Ao voltar para a aba, corrige o relógio na hora (o intervalo pode
+  // ter sido estrangulado em segundo plano; o prazo absoluto manda).
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && !state.answered && state.timerId) tick();
+  });
 
-  function finishRound(answer, timedOut) {
+  function finishRound(answer, timedOut, gaveUp) {
     if (state.answered) return;
     state.answered = true;
     clearInterval(state.timerId);
     $('answer').disabled = true;
     $('btn-confirm').disabled = true;
     $('btn-confirm').classList.add('hidden');
+    $('btn-giveup').classList.add('hidden');
     $('btn-next').classList.remove('hidden');
 
     const fb = $('feedback');
     let points = 0;
     if (timedOut) {
       fb.textContent = `⏰ Tempo esgotado! A resposta correta era ${state.correct}.`;
+      fb.className = 'feedback bad';
+    } else if (gaveUp) {
+      fb.textContent = `🏳️ Você desistiu desta rodada. A resposta correta era ${state.correct} (0 pontos).`;
       fb.className = 'feedback bad';
     } else if (answer === state.correct) {
       points = BASE_POINTS + state.timeLeft * TIME_BONUS_PER_SEC;
@@ -236,13 +297,29 @@ if (typeof document !== 'undefined') {
       fb.className = 'feedback bad';
     }
     $('hud-score').textContent = `Pontos: ${state.score}`;
+    // Todos os retângulos válidos, navegáveis — dá para conferir onde errou.
+    state.allRects = findAllRects(state.grid, state.target);
     highlightExample();
     state.results.push({
       round: state.roundIndex + 1,
-      answer: timedOut ? '—' : answer,
+      answer: (timedOut || gaveUp) ? '—' : answer,
       correct: state.correct,
       points,
     });
+  }
+
+  // Desistir da rodada: 0 pontos e avança (sem esperar o tempo acabar).
+  function giveUpRound() {
+    if (state.answered) return;
+    finishRound(null, false, true);
+  }
+
+  // Sair para o início no meio do jogo: para o relógio antes de trocar de tela.
+  function quitToStart() {
+    clearInterval(state.timerId);
+    state.timerId = null;
+    state.answered = true;
+    showScreen('start');
   }
 
   function nextStep() {
@@ -268,15 +345,19 @@ if (typeof document !== 'undefined') {
   $('btn-start').addEventListener('click', startGame);
   $('btn-again').addEventListener('click', startGame);
   $('btn-next').addEventListener('click', nextStep);
+  $('btn-giveup').addEventListener('click', giveUpRound);
+  $('btn-quit').addEventListener('click', quitToStart);
+  $('btn-ex-prev').addEventListener('click', function () { showExample(state.exampleIdx - 1); });
+  $('btn-ex-next').addEventListener('click', function () { showExample(state.exampleIdx + 1); });
   $('btn-confirm').addEventListener('click', () => {
     if (state.answered) return;
     const raw = $('answer').value.trim();
-    if (raw === '' || Number.isNaN(Number(raw))) {
-      $('feedback').textContent = 'Digite um número antes de confirmar.';
+    if (!isValidAnswer(raw)) {
+      $('feedback').textContent = 'Digite um número inteiro antes de confirmar (sem casas decimais).';
       $('feedback').className = 'feedback bad';
       return;
     }
-    finishRound(Math.floor(Number(raw)), false);
+    finishRound(Number(raw), false);
   });
   $('answer').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') $('btn-confirm').click();
@@ -285,5 +366,8 @@ if (typeof document !== 'undefined') {
 
 /* Exporta para testes em Node sem rodar o código do navegador. */
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { countRectangles, findExampleRect, generateRound, ROUNDS };
+  module.exports = {
+    countRectangles, findExampleRect, findAllRects,
+    randomGrid, generateRound, isValidAnswer, ROUNDS,
+  };
 }

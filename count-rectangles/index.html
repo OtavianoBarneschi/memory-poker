@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Conte os Retângulos — Jogo do Diabo</title>
 <meta name="description" content="Mini-jogo do Jogo do Diabo (The Devil's Plan) 3ª temporada, Dia 1: conte quantos retângulos do tabuleiro somam exatamente o valor-alvo antes do tempo acabar.">
 <link rel="stylesheet" href="style.css">
@@ -12,6 +12,7 @@
   <header class="topbar">
     <div class="logo">▦ <span>Conte os Retângulos</span></div>
     <div class="subtitle">Mini-jogo do <em>Jogo do Diabo</em> — 3ª temporada, Dia 1</div>
+    <a class="btn btn-outline" href="../index.html">← Voltar ao início</a>
   </header>
 
   <!-- ============ INÍCIO ============ -->
@@ -22,8 +23,10 @@
         <li>Um <strong>tabuleiro de números</strong> aparece e um <strong>valor-alvo</strong> é dado.</li>
         <li><strong>Conte quantos retângulos</strong> do tabuleiro somam <strong>exatamente</strong> o valor-alvo.</li>
         <li>Um retângulo é <strong>qualquer sub-grade contígua</strong>: 1×1, 1×2, 2×2, 3×1… de qualquer tamanho, alinhada à grade. Retângulos em posições diferentes contam separadamente, mesmo que tenham os mesmos números.</li>
+        <li>As células podem ser <strong>0 (em branco)</strong> e, nas rodadas finais, <strong>negativas</strong> — retângulos com zeros e negativos também contam. O alvo pode ser 0.</li>
         <li>Digite sua resposta e confirme <strong>antes do tempo acabar</strong>.</li>
         <li>São <strong>5 rodadas</strong>, com tabuleiros cada vez maiores. Acerto vale <strong>100 pontos + bônus de velocidade</strong> (5 por segundo restante). Erro ou tempo esgotado vale 0.</li>
+        <li>Depois de responder, navegue por <strong>todos os retângulos válidos</strong> com “Exemplo 1 de N” para conferir onde errou. Travou? Use <strong>“Desistir desta rodada”</strong> (0 pontos) ou <strong>“← Sair”</strong>.</li>
       </ol>
       <p class="hint">Exemplo: num tabuleiro 2×2 só com 1s e alvo 2, a resposta é 4 — os dois retângulos 1×2 horizontais e os dois 2×1 verticais.</p>
     </section>
@@ -31,7 +34,7 @@
     <section class="card panel">
       <h2>Rodadas</h2>
       <ul class="rounds-list">
-        <li><strong>Rodada 1</strong> — grade 3×3 · 60 s</li>
+        <li><strong>Rodada 1</strong> — grade 3×3 · 45 s</li>
         <li><strong>Rodada 2</strong> — grade 3×4 · 60 s</li>
         <li><strong>Rodada 3</strong> — grade 4×4 · 75 s</li>
         <li><strong>Rodada 4</strong> — grade 4×5 · 75 s</li>
@@ -67,6 +70,11 @@
     <section class="card panel">
       <div id="grid" class="grid" role="grid" aria-label="Tabuleiro de números"></div>
       <p id="feedback" class="feedback" aria-live="polite"></p>
+      <div id="example-nav" class="example-nav hidden">
+        <button type="button" id="btn-ex-prev" class="btn btn-outline btn-small">◀ Anterior</button>
+        <span id="example-label">Exemplo 1 de 1</span>
+        <button type="button" id="btn-ex-next" class="btn btn-outline btn-small">Próximo ▶</button>
+      </div>
     </section>
 
     <section class="card panel answer-panel">
@@ -76,6 +84,8 @@
       </label>
       <button type="button" id="btn-confirm" class="btn btn-gold btn-big">Confirmar resposta</button>
       <button type="button" id="btn-next" class="btn btn-outline btn-big hidden">Próxima rodada →</button>
+      <button type="button" id="btn-giveup" class="btn btn-outline">🏳️ Desistir desta rodada (0 pontos)</button>
+      <button type="button" id="btn-quit" class="btn btn-outline">← Sair</button>
     </section>
   </main>
 

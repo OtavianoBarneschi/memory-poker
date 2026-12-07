@@ -102,6 +102,14 @@ body {
 .stand-total.danger { color: var(--danger); }
 .stand-rocks { min-height: 1.4em; font-size: .85rem; color: var(--muted); margin-top: 4px; }
 .stand-rocks .rock { display: inline-block; background: #0b0f14; border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin: 1px; font-weight: 700; color: var(--text); }
+.stand-rocks .rock-owner { font-size: .65rem; font-weight: 800; margin-left: 3px; }
+.stand-rocks .rock.owner-0 .rock-owner { color: var(--gold-soft); }
+.stand-rocks .rock.owner-1 .rock-owner { color: #ff8a8e; }
+.stand-rocks .rock.owner-2 .rock-owner { color: #6fe3a5; }
+.stand-rocks .rock.owner-3 .rock-owner { color: #8db4ff; }
+.stand-rocks .rock.owner-4 .rock-owner { color: #e3a6ff; }
+.stand-rocks .rock.owner-5 .rock-owner { color: #ffb26b; }
+.stand-rocks .rock.owner-6 .rock-owner { color: #7fe3e3; }
 .stand.bust { animation: shake .4s; }
 @keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 

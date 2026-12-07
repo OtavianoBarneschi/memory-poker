@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hit, Stay — Jogo do Diabo</title>
 <meta name="description" content="Hit, Stay, o jogo da semifinal de Jogo do Diabo (The Devil's Plan) 3ª temporada. Some cartas até o limite sem estourar. Você contra 4 robôs.">
 <link rel="stylesheet" href="style.css">
@@ -28,11 +28,11 @@
         <ol class="howto">
           <li><strong>Ante:</strong> todo mundo paga o ante da rodada (1, 1, 2, 2… até 8, depois +5 a cada 2 rodadas a partir da 17). O ante nunca passa do menor stack.</li>
           <li><strong>Limite:</strong> um dado de 8 lados define o limite (5 a 12).</li>
-          <li><strong>Cartas:</strong> cada jogador recebe 3 cartas e mostra <strong>1 virada para cima</strong>; as outras 2 são privadas. O baralho tem 35 cartas: 7×1, 6×2, 5×3, 4×4, 3×5, 2×6, 1×7 e 7×<strong>−1</strong> (a carta −1 <em>diminui</em> seu total!).</li>
-          <li><strong>1ª aposta:</strong> na sua vez, passe (check), pague (call), aumente (raise) ou desista (fold). Nenhuma aposta passa do menor stack.</li>
+          <li><strong>Cartas:</strong> cada jogador recebe 3 cartas viradas para baixo e <strong>escolhe 1 para revelar</strong> (toque numa carta sua); as outras 2 são privadas. O baralho tem 35 cartas: 7×1, 6×2, 5×3, 4×4, 3×5, 2×6, 1×7 e 7×<strong>−1</strong> (a carta −1 <em>diminui</em> seu total!).</li>
+          <li><strong>1ª aposta:</strong> na sua vez, passe (check), pague (call), aumente (raise) ou desista (fold). Nenhuma aposta passa do menor stack de quem ainda está na mão — o teto é recalculado no início de cada rodada de apostas.</li>
           <li><strong>Hit ou Stay:</strong> em turnos, peça mais uma carta virada para cima (HIT) ou fique com o que tem (STAY), até todos ficarem ou o baralho acabar.</li>
           <li><strong>2ª aposta:</strong> igual à primeira.</li>
-          <li><strong>Showdown:</strong> revela tudo. Ganha quem chegar <strong>mais perto do limite sem estourar</strong>. Empate na soma: ganha quem tem <strong>mais cartas</strong>. Quem estourou fica por último.</li>
+          <li><strong>Showdown:</strong> revela tudo. Ganha quem chegar <strong>mais perto do limite sem estourar</strong>. Empate na soma: ganha quem tem <strong>mais cartas</strong>. Quem estourou perde para qualquer mão válida; se <em>todos</em> estourarem, vence o menor estouro (regra da casa).</li>
           <li><strong>Eliminação:</strong> quem fica com 0 fichas está fora. O último jogador com fichas vence a partida.</li>
         </ol>
         <h3>Regras da casa (nesta versão)</h3>
@@ -72,6 +72,30 @@
         <span id="limit-label">Limite: —</span>
         <span id="phase-label" class="phase">—</span>
       </div>
+    </section>
+
+    <section class="card">
+      <details class="howto-box">
+        <summary>📖 Como jogar</summary>
+        <ol class="howto">
+          <li><strong>Ante:</strong> todo mundo paga o ante da rodada (1, 1, 2, 2… até 8, depois +5 a cada 2 rodadas a partir da 17). O ante nunca passa do menor stack.</li>
+          <li><strong>Limite:</strong> um dado de 8 lados define o limite (5 a 12).</li>
+          <li><strong>Cartas:</strong> cada jogador recebe 3 cartas viradas para baixo e <strong>escolhe 1 para revelar</strong> (toque numa carta sua); as outras 2 são privadas. O baralho tem 35 cartas: 7×1, 6×2, 5×3, 4×4, 3×5, 2×6, 1×7 e 7×<strong>−1</strong> (a carta −1 <em>diminui</em> seu total!).</li>
+          <li><strong>1ª aposta:</strong> na sua vez, passe (check), pague (call), aumente (raise) ou desista (fold). Nenhuma aposta passa do menor stack de quem ainda está na mão — o teto é recalculado no início de cada rodada de apostas.</li>
+          <li><strong>Hit ou Stay:</strong> em turnos, peça mais uma carta virada para cima (HIT) ou fique com o que tem (STAY), até todos ficarem ou o baralho acabar.</li>
+          <li><strong>2ª aposta:</strong> igual à primeira.</li>
+          <li><strong>Showdown:</strong> revela tudo. Ganha quem chegar <strong>mais perto do limite sem estourar</strong>. Empate na soma: ganha quem tem <strong>mais cartas</strong>. Quem estourou perde para qualquer mão válida; se <em>todos</em> estourarem, vence o menor estouro (regra da casa).</li>
+          <li><strong>Eliminação:</strong> quem fica com 0 fichas está fora. O último jogador com fichas vence a partida.</li>
+        </ol>
+        <h3>Regras da casa (nesta versão)</h3>
+        <ul class="howto">
+          <li>Sem pote paralelo: quem fica sem fichas no ante continua na rodada, mas não aposta.</li>
+          <li>Empate em soma <em>e</em> em nº de cartas divide o pote.</li>
+          <li>Se todos estourarem, vence o menor estouro.</li>
+          <li>Estourado pode continuar pedindo carta — só um −1 salva.</li>
+          <li>Os robôs decidem pelas cartas visíveis, pelo limite e pela chance de estourar.</li>
+        </ul>
+      </details>
     </section>
 
     <section class="card">

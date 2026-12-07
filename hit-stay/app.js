@@ -7,8 +7,12 @@
    - Ante: 1,1,2,2,...,8,8 e a partir da rodada 17 sobe de 5 em 5
      a cada 2 rodadas (13,13,18,18,...), nunca acima do menor stack.
    - Aposta: sem pote paralelo (side pot). Nenhuma aposta total por
-     rodada de apostas pode passar do menor stack entre os vivos
-     no início daquela rodada de apostas.
+     rodada de apostas pode passar do menor stack entre os jogadores
+     ainda na mão no início daquela rodada de apostas (o teto é
+     recalculado antes da 2ª aposta).
+   - Carta revelada: cada jogador recebe 3 cartas viradas para baixo
+     e escolhe 1 para revelar aos rivais (os robôs revelam uma
+     aleatória); as outras 2 ficam privadas até o showdown.
    - Desempate no showdown: mesma soma e mesma quantidade de cartas
      divide o pote. Se todos estourarem, vence o menor estouro.
    - Estourado pode continuar pedindo carta: só um -1 salva.
@@ -131,18 +135,48 @@ function startRound(state, rng) {
     p.hand = []; p.folded = false; p.stayed = false;
     p.committed = 0; p.acted = false;
   });
-  // Distribui 3 cartas por jogador vivo; a 1ª fica virada para cima.
+  // Distribui 3 cartas por jogador vivo, todas viradas para baixo.
+  // Cada jogador escolhe 1 para revelar; os robôs revelam na hora.
   for (var n = 0; n < 3; n++) {
     alive.forEach(function (p) {
-      p.hand.push({ value: state.deck.pop(), up: n === 0 });
+      p.hand.push({ value: state.deck.pop(), up: false });
     });
   }
+  alive.forEach(function (p) {
+    if (p.isBot) revealCard(state, p, botRevealChoice(p, state, rng));
+  });
   state.phase = 'bet1';
   state.currentBet = 0;
-  state.cap = Math.min.apply(null, alive.map(function (p) { return p.chips; }));
+  recalcCap(state);
   state.turnIdx = nextSeat(state, state.dealer);
   log(state, 'Rodada ' + state.round + ': ante ' + ante +
     ' • limite ' + state.limit + ' (🎲) • pote ' + state.pot + '.');
+}
+// Vira para cima a carta `idx` da mão de `p` (as outras ficam para baixo).
+function revealCard(state, p, idx) {
+  p.hand.forEach(function (c, i) { c.up = i === idx; });
+  return p.hand[idx];
+}
+// Robô: revela uma das 3 cartas (aleatória — sem informação privilegiada).
+function botRevealChoice(p, state, rng) {
+  rng = rng || Math.random;
+  return Math.floor(rng() * p.hand.length);
+}
+// Teto da aposta: menor stack entre os jogadores ainda na mão.
+// Recalculado no início de cada rodada de apostas.
+function recalcCap(state) {
+  var cont = contenders(state);
+  state.cap = cont.length
+    ? Math.min.apply(null, cont.map(function (p) { return p.chips; }))
+    : 0;
+  return state.cap;
+}
+// Inicia a 2ª rodada de apostas: recalcula o teto (os stacks mudaram
+// na 1ª aposta e no HIT/STAY) antes de qualquer aposta.
+function beginBet2(state) {
+  recalcCap(state);
+  state.phase = 'bet2';
+  state.turnIdx = nextSeat(state, state.dealer);
 }
 
 /* ---------------- Apostas ---------------- */
@@ -226,6 +260,10 @@ function applyHit(state, p, d) {
   if (d.action === 'stay') {
     p.stayed = true;
     log(state, p.name + ' ficou (STAY) com ' + handSum(p.hand) + '.');
+  } else if (!state.deck.length) {
+    // Baralho acabou no meio da vez: sem carta para dar, o jogador fica.
+    p.stayed = true;
+    log(state, p.name + ' ficou (STAY): o baralho acabou.');
   } else {
     var card = state.deck.pop();
     p.hand.push({ value: card, up: true });
@@ -248,10 +286,19 @@ function stepHit(state, decide) {
 
 /* ---------------- Fim da rodada / partida ---------------- */
 function awardPot(state, winners) {
+  if (!winners.length) return;
   var share = Math.floor(state.pot / winners.length);
   var rest = state.pot - share * winners.length;
-  winners.forEach(function (w, i) {
-    w.chips += share + (i === 0 ? rest : 0);
+  // A sobra do pote dividido vai para o vencedor mais próximo do dealer
+  // (o dealer incluso; depois dele, no sentido do jogo).
+  var restWinner = winners[0];
+  var bestDist = NUM_PLAYERS;
+  winners.forEach(function (w) {
+    var d = (state.players.indexOf(w) - state.dealer + NUM_PLAYERS) % NUM_PLAYERS;
+    if (d < bestDist) { bestDist = d; restWinner = w; }
+  });
+  winners.forEach(function (w) {
+    w.chips += share + (w === restWinner ? rest : 0);
   });
   state.pot = 0;
 }
@@ -260,7 +307,8 @@ function finishRound(state, reason) {
     ? contenders(state)
     : determineWinners(state.players, state.limit);
   var potBefore = state.pot;
-  awardPot(state, winners);
+  if (winners.length) awardPot(state, winners);
+  else state.pot = 0; // sem contendores: ninguém leva o pote (evita pote/0)
   state.players.forEach(function (p) {
     if (!p.out && p.chips === 0) { p.out = true; }
   });
@@ -271,8 +319,10 @@ function finishRound(state, reason) {
     reason: reason, winners: winners, pot: potBefore,
     limit: state.limit, champion: state.matchOver ? alive[0] : null
   };
-  var names = winners.map(function (w) { return w.name; }).join(' e ');
-  log(state, reason === 'fold'
+  var names = winners.length ? winners.map(function (w) { return w.name; }).join(' e ') : 'Ninguém';
+  log(state, !winners.length
+    ? 'Ninguém levou o pote de ' + potBefore + ' (sem contendores na rodada).'
+    : reason === 'fold'
     ? names + ' levou o pote de ' + potBefore + ' (todos os outros desistiram).'
     : names + ' venceu o showdown e levou ' + potBefore + ' fichas.');
   if (state.matchOver && alive[0]) {
@@ -371,6 +421,8 @@ function simulateMatch(rng) {
   var rounds = 0, guard = 0;
   while (!state.matchOver && rounds < 300) {
     startRound(state, rng);
+    // Na simulação o "humano" também é um robô: revela uma carta.
+    revealCard(state, state.players[0], botRevealChoice(state.players[0], state, rng));
     var res;
     var g = 0;
     do { res = stepBetting(state, decide); } while (res.status === 'continue' && ++g < 1000);
@@ -380,8 +432,7 @@ function simulateMatch(rng) {
       state.turnIdx = nextSeat(state, state.dealer);
       g = 0;
       do { res = stepHit(state, decide); } while (res.status === 'continue' && ++g < 1000);
-      state.phase = 'bet2';
-      state.turnIdx = nextSeat(state, state.dealer);
+      beginBet2(state);
       g = 0;
       do { res = stepBetting(state, decide); } while (res.status === 'continue' && ++g < 1000);
       finishRound(state, 'showdown');
@@ -410,7 +461,8 @@ if (typeof module !== 'undefined' && module.exports) {
     anteForRound: anteForRound, rollLimit: rollLimit,
     handSum: handSum, visibleSum: visibleSum,
     compareHands: compareHands, determineWinners: determineWinners,
-    newMatch: newMatch, startRound: startRound,
+    newMatch: newMatch, startRound: startRound, revealCard: revealCard,
+    botRevealChoice: botRevealChoice, recalcCap: recalcCap, beginBet2: beginBet2,
     stepBetting: stepBetting, endBettingRound: endBettingRound,
     stepHit: stepHit, finishRound: finishRound,
     contenders: contenders, alivePlayers: alivePlayers,
@@ -427,6 +479,11 @@ if (typeof document !== 'undefined') {
   var $ = function (s) { return document.querySelector(s); };
   var state = null;
   var humanDecision = null; // resolve() da promessa da vez do humano
+  // Geração da partida: cada startMatch/quit incrementa. Os loops
+  // assíncronos (playRound) capturam a geração ao nascer e abortam
+  // assim que ela muda — sair no meio da rodada e recomeçar não
+  // deixa dois loops agindo sobre a partida nova.
+  var matchGen = 0;
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
   function esc(s) {
@@ -442,7 +499,8 @@ if (typeof document !== 'undefined') {
     }
     var neg = c.value < 0;
     var txt = (c.value > 0 ? '+' : '') + c.value;
-    return '<div class="pcard' + (neg ? ' neg' : '') + '">' +
+    return '<div class="pcard' + (neg ? ' neg' : '') + (opts.cls ? ' ' + opts.cls : '') + '"' +
+      (opts.attrs ? ' ' + opts.attrs : '') + '>' +
       '<span class="pcard-val">' + txt + '</span>' +
       (opts.tag ? '<span class="pcard-tag">' + esc(opts.tag) + '</span>' : '') + '</div>';
   }
@@ -454,8 +512,15 @@ if (typeof document !== 'undefined') {
     if (p.out || !p.hand.length) {
       cards = '<div class="seat-cards"><span class="muted">—</span></div>';
     } else if (isMe) {
+      // Você vê suas 3 cartas; na fase de revelação, toca numa para
+      // mostrá-la aos rivais (as outras seguem privadas).
       cards = '<div class="seat-cards">' + p.hand.map(function (c, i) {
-        return cardHTML(c, { tag: i === 0 ? 'pública' : 'privada' });
+        var opts = { tag: c.up ? 'pública' : 'privada' };
+        if (state.phase === 'reveal') {
+          opts.cls = 'revealable';
+          opts.attrs = 'data-reveal-idx="' + i + '"';
+        }
+        return cardHTML(c, opts);
       }).join('') + '</div>';
     } else {
       cards = '<div class="seat-cards">' + p.hand.map(function (c) {
@@ -487,6 +552,7 @@ if (typeof document !== 'undefined') {
     $('#limit-label').textContent = 'Limite: ' + (state.limit || '—');
     $('#die-label').textContent = state.limit ? '🎲 ' + state.limit : '🎲 —';
     $('#phase-label').textContent =
+      state.phase === 'reveal' ? 'Revele 1 carta — toque numa das suas' :
       state.phase === 'bet1' ? '1ª aposta — pague, aumente ou desista' :
       state.phase === 'hit' ? 'Hit ou Stay — peça carta ou fique' :
       state.phase === 'bet2' ? '2ª aposta — pague, aumente ou desista' :
@@ -580,54 +646,63 @@ if (typeof document !== 'undefined') {
       '<p class="hint center">Limite: ' + state.limit + ' • faltam ' + (state.limit - sum) +
       ' • cartas no baralho: ' + state.deck.length + '. Carta -1 diminui seu total!</p>');
   }
-  async function runBettingPhase() {
+  async function runBettingPhase(gen) {
     var res;
     do {
+      if (gen !== matchGen || !state) return;
       res = stepBetting(state, decideHuman);
       render();
       if (res.status === 'needHuman') {
         renderBetActions();
         var d = await waitHuman();
+        if (gen !== matchGen || !state) return;
         showActions('');
         applyBet(state, res.player, d);
         state.turnIdx = nextSeat(state, state.turnIdx);
         render();
       } else if (res.status === 'continue' && res.player && res.player.isBot) {
         await sleep(750);
+        if (gen !== matchGen || !state) return;
         render();
       }
     } while (res.status === 'continue' || res.status === 'needHuman');
+    if (gen !== matchGen || !state) return;
     endBettingRound(state);
   }
-  async function runHitPhase() {
+  async function runHitPhase(gen) {
     state.phase = 'hit';
     state.turnIdx = nextSeat(state, state.dealer);
     render();
     var res;
     do {
+      if (gen !== matchGen || !state) return;
       res = stepHit(state, decideHuman);
       render();
       if (res.status === 'needHuman') {
         renderHitActions();
         var d = await waitHuman();
+        if (gen !== matchGen || !state) return;
         showActions('');
         applyHit(state, res.player, d);
         state.turnIdx = nextSeat(state, state.turnIdx);
         render();
       } else if (res.status === 'continue' && res.player && res.player.isBot) {
         await sleep(750);
+        if (gen !== matchGen || !state) return;
         render();
       }
     } while (res.status === 'continue' || res.status === 'needHuman');
   }
-  async function playRound() {
+  async function playRound(gen) {
     state.phase = 'bet1';
-    await runBettingPhase();
+    await runBettingPhase(gen);
+    if (gen !== matchGen || !state) return;
     if (contenders(state).length <= 1) { finishRound(state, 'fold'); render(); checkMatchEnd(); return; }
-    await runHitPhase();
-    state.phase = 'bet2';
-    state.turnIdx = nextSeat(state, state.dealer);
-    await runBettingPhase();
+    await runHitPhase(gen);
+    if (gen !== matchGen || !state) return;
+    beginBet2(state);
+    await runBettingPhase(gen);
+    if (gen !== matchGen || !state) return;
     if (contenders(state).length <= 1) { finishRound(state, 'fold'); }
     else { finishRound(state, 'showdown'); }
     render();
@@ -648,21 +723,36 @@ if (typeof document !== 'undefined') {
       window.scrollTo(0, 0);
     }
   }
+  // Inicia uma rodada: distribui as cartas e pede que o humano escolha
+  // qual revelar. Se o humano já está fora (só robôs na mesa), pula
+  // a escolha e vai direto para a 1ª aposta.
+  function beginRound(gen) {
+    startRound(state);
+    if (state.players[0].out) { render(); playRound(gen); return; }
+    state.phase = 'reveal';
+    render();
+    showActions('<p class="hint center">👆 Toque numa carta sua para revelá-la aos rivais.</p>');
+  }
   function startNextRound() {
     if (state.matchOver) return;
-    startRound(state);
-    render();
-    playRound();
+    beginRound(matchGen);
   }
   function startMatch() {
+    // Acorda (e aborta) qualquer loop de partida anterior que ainda
+    // esteja esperando o humano ou um temporizador.
+    matchGen++;
+    if (humanDecision) {
+      var pending = humanDecision;
+      humanDecision = null;
+      pending({ action: 'fold' });
+    }
+    var gen = matchGen;
     var name = ($('#player-name').value || 'Você').trim().slice(0, 20) || 'Você';
     state = newMatch(name);
     $('#screen-setup').classList.add('hidden');
     $('#screen-win').classList.add('hidden');
     $('#screen-game').classList.remove('hidden');
-    startRound(state);
-    render();
-    playRound();
+    beginRound(gen);
   }
   function initUI() {
     $('#btn-start').addEventListener('click', startMatch);
@@ -671,15 +761,37 @@ if (typeof document !== 'undefined') {
       $('#screen-setup').classList.remove('hidden');
     });
     $('#btn-quit').addEventListener('click', function () {
+      // Invalida a geração: o loop da rodada aborta no próximo await
+      // (ou acorda já abortado, se estava esperando o humano).
+      matchGen++;
+      if (humanDecision) {
+        var pending = humanDecision;
+        humanDecision = null;
+        pending({ action: 'fold' });
+      }
       state = null;
+      showActions('');
       $('#screen-game').classList.add('hidden');
       $('#screen-win').classList.add('hidden');
       $('#screen-setup').classList.remove('hidden');
     });
+    // Revelação da carta: o humano toca numa das suas 3 cartas.
+    $('#player-seat').addEventListener('click', function (ev) {
+      if (!state || state.phase !== 'reveal') return;
+      var card = ev.target.closest('[data-reveal-idx]');
+      if (!card) return;
+      var idx = parseInt(card.getAttribute('data-reveal-idx'), 10);
+      var me = state.players[0];
+      var revealed = revealCard(state, me, idx);
+      log(state, 'Você revelou ' + (revealed.value > 0 ? '+' : '') + revealed.value + '.');
+      showActions('');
+      render();
+      playRound(matchGen);
+    });
     // Ações do jogador (delegação: botões são recriados a cada vez).
     $('#actions').addEventListener('click', function (ev) {
       var btn = ev.target.closest('button');
-      if (!btn || !humanDecision) return;
+      if (!btn || !humanDecision || !state) return;
       var resolve = humanDecision;
       humanDecision = null;
       if (btn.hasAttribute('data-raise')) {

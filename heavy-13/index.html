@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Heavy 13 — Jogo do Diabo</title>
 <meta name="description" content="Heavy 13, o jogo das pedras da 3ª temporada de Jogo do Diabo (The Devil's Plan). Coloque pedras nos suportes sem estourar 13.">
 <link rel="stylesheet" href="style.css">
@@ -18,7 +18,7 @@
   <main id="screen-setup" class="screen">
     <section class="card panel">
       <h1>Heavy 13 — o jogo das pedras</h1>
-      <p class="hint">Todo mundo joga uma pedra em segredo ao mesmo tempo. Quem estourar um suporte leva as pedras dele como penalidade. Menos penalidade vence.</p>
+      <p class="hint">Todo mundo joga uma pedra em segredo ao mesmo tempo. Quem estourar um suporte leva 1 ponto de penalidade por pedra que já estava nele. Menos penalidade vence.</p>
       <details class="howto" open>
         <summary><strong>Como jogar</strong></summary>
         <ol>
@@ -26,7 +26,7 @@
           <li><strong>Cada rodada, todos jogam em segredo</strong> uma pedra + uma ficha ao mesmo tempo. A ficha escolhe o suporte (vermelho, verde ou azul); a pedra é o peso.</li>
           <li><strong>Ordem de colocação:</strong> quem jogou arco-íris coloca primeiro (e escolhe o suporte na hora); depois, do número maior para o menor. Empate: no sentido horário a partir do jogador inicial.</li>
           <li><strong>Passar:</strong> uma vez por rodada, na sua vez de colocar, você pode passar para colocar depois. Quem passa coloca depois de todos — e quem passou primeiro coloca por último.</li>
-          <li><strong>Estouro:</strong> quem fizer um suporte chegar a <strong>13 ou mais</strong> leva de penalidade a soma das pedras que já estavam nele. A pedra dele fica sozinha no suporte.</li>
+          <li><strong>Estouro:</strong> quem fizer um suporte chegar a <strong>13 ou mais</strong> leva de penalidade <strong>1 ponto por pedra que já estava nele</strong> (a pedra 0 também conta). A pedra dele fica sozinha no suporte.</li>
           <li><strong>Depois de 7 rodadas</strong>, todo mundo recebe pedras e fichas novas. Os suportes <strong>continuam</strong> como estavam.</li>
           <li><strong>Depois de 14 rodadas, vence quem tiver menos penalidade.</strong></li>
         </ol>
@@ -69,7 +69,7 @@
     <section class="card">
       <h2 class="section-title">Suportes</h2>
       <div id="stands" class="stands"></div>
-      <p class="hint center">Quem fizer um suporte chegar a 13+ leva as pedras que já estavam nele.</p>
+      <p class="hint center">Quem fizer um suporte chegar a 13+ leva 1 ponto de penalidade por pedra que já estava nele.</p>
     </section>
 
     <section class="card">
@@ -124,7 +124,7 @@
 
     <details class="card howto-small">
       <summary><strong>Como jogar</strong> (regras rápidas)</summary>
-      <p>Arco-íris coloca primeiro e escolhe o suporte. Depois, do número maior para o menor; empate no sentido horário a partir do jogador inicial. Uma vez por rodada você pode passar para colocar depois (quem passou primeiro coloca por último). Suporte com 13+ estoura: quem colocou leva de penalidade as pedras que já estavam nele. 14 rodadas, menos penalidade vence. Mão nova na rodada 8.</p>
+      <p>Arco-íris coloca primeiro e escolhe o suporte. Depois, do número maior para o menor; empate no sentido horário a partir do jogador inicial. Uma vez por rodada você pode passar para colocar depois (quem passou primeiro coloca por último). Suporte com 13+ estoura: quem colocou leva de penalidade 1 ponto por pedra que já estava nele. 14 rodadas, menos penalidade vence. Mão nova na rodada 8.</p>
     </details>
   </main>
 

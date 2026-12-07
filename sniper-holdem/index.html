@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Sniper Hold'em — Jogo do Diabo 2ª temporada</title>
 <meta name="description" content="Sniper Hold'em, o jogo da prisão da 2ª temporada de Jogo do Diabo (The Devil's Plan). 40 cartas de 1 a 10, apostas fixas e o snipe que derruba a melhor mão.">
 <link rel="stylesheet" href="style.css">
@@ -22,9 +22,9 @@
         <li><strong>40 cartas</strong> numeradas de 1 a 10 (4 cópias de cada, sem naipe). Cada jogador começa com <strong>60 fichas</strong>.</li>
         <li>Toda rodada tem <strong>ante de 1 ficha</strong> e cada jogador recebe <strong>2 cartas privadas</strong>.</li>
         <li>Revelam-se <strong>2 cartas compartilhadas</strong> e aposta-se <strong>1 ficha</strong>. Depois, mais <strong>2 compartilhadas</strong> e aposta-se <strong>2 fichas</strong>.</li>
-        <li>Não existe <em>check</em>: ou você <strong>paga</strong> a aposta da rodada ou <strong>desiste</strong>.</li>
+        <li>Não existe <em>check</em> e não há aumentos: ou você <strong>paga</strong> a aposta fixa da rodada ou <strong>desiste</strong>. Todo mundo paga o mesmo valor.</li>
         <li>Antes do showdown, cada jogador pode <strong>snipar uma mão</strong>: adivinhar o tipo e o número principal da mão de alguém (ex.: straight até 8). Acertou? Aquela mão cai para <strong>último lugar</strong>.</li>
-        <li>A melhor mão <strong>não snipada</strong> leva o pote. Com <strong>75 fichas</strong>, você paga e fica <strong>SAFE</strong>. Quem sobrar por último é <strong>eliminado</strong>.</li>
+        <li>A melhor mão <strong>não snipada</strong> leva o pote. Com <strong>75 fichas</strong>, você paga e fica <strong>SAFE</strong> — o que passar de 75 é distribuído entre quem continua. Quem sobrar por último é <strong>eliminado</strong>. Se ninguém vencer até a <strong>rodada 40</strong>, há <strong>morte súbita</strong>: vence quem tiver mais fichas (empate: você vence).</li>
       </ol>
       <p class="hint">Mãos (da maior para a menor): quadra &gt; full house &gt; straight &gt; trinca &gt; dois pares &gt; par &gt; carta alta. Vale a melhor mão de 5 cartas entre as suas 2 privadas + 4 compartilhadas. Não há flush.</p>
       <button type="button" id="btn-howto-setup" class="btn btn-outline btn-small">📖 Regras completas</button>
@@ -130,8 +130,8 @@
         <li>Após as 2 primeiras compartilhadas: aposta de <strong>1 ficha</strong>.</li>
         <li>Após as 2 últimas compartilhadas: aposta de <strong>2 fichas</strong>.</li>
         <li><strong>Não há check:</strong> na sua vez, pague a aposta da rodada ou desista da mão.</li>
-        <li>Regra da casa: ninguém põe mais do que o menor stack da rodada — se o menor stack é 1 ficha na rodada de 2, a aposta de todos cai para 1. Quem fica com 0 ficha após o ante está <em>all-in</em> e segue na mão sem pagar.</li>
-        <li>Regra da casa: aposta fixa por rodada, sem aumento. Todo mundo paga o mesmo valor ou desiste.</li>
+        <li>Regra da casa: ninguém põe mais do que o menor stack da rodada — se o menor stack é 1 ficha na rodada de 2, a aposta de todos cai para 1. Se esse jogador desistir, a aposta volta a subir para quem resta na mão. Quem fica com 0 ficha após o ante está <em>all-in</em> e segue na mão sem pagar.</li>
+        <li>Regra da casa: aposta fixa por rodada, sem aumento (raise). Todo mundo paga o mesmo valor ou desiste.</li>
       </ul>
       <h2>Mãos (melhor 5 de 6 cartas)</h2>
       <ol>
@@ -154,8 +154,9 @@
       </ul>
       <h2>SAFE e eliminação</h2>
       <ul>
-        <li>Quem chega a <strong>75 fichas</strong> paga 75 e fica <strong>SAFE</strong>: sai da partida em segurança.</li>
+        <li>Quem chega a <strong>75 fichas</strong> paga 75 e fica <strong>SAFE</strong>: sai da partida em segurança. O que passar de 75 é <strong>distribuído</strong> entre os jogadores que continuam (quem estiver com 0 ficha recebe pelo menos 1 e escapa da eliminação).</li>
         <li>Quem fica com <strong>0 ficha</strong> é <strong>eliminado</strong>.</li>
+        <li><strong>Morte súbita:</strong> se ninguém vencer até a <strong>rodada 40</strong>, vence quem tiver mais fichas ao fim da rodada 40 (empate: você vence o desempate).</li>
         <li>Regra da casa (contra robôs): você vence ao ficar SAFE ou ao zerar <strong>todos</strong> os robôs. Se todos os robôs ficarem SAFE antes de você, você é o último que sobrou — e está eliminado. Se você zerar, está eliminado.</li>
       </ul>
       <button type="button" id="btn-howto-close" class="btn btn-gold btn-big">Entendi — voltar ao jogo</button>

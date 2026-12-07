@@ -2,8 +2,14 @@
    Estático, sem framework. Núcleo puro (testável em Node) + UI do navegador.
    Regras: 40 cartas 1-10 (4 cópias), 2-5 jogadores, 60 fichas, ante 1,
    2 privadas + 4 compartilhadas (2+2), apostas fixas 1 e 2, sem check,
-   snipe antes do showdown, SAFE com 75 fichas, último eliminado. */
+   sem aumentos (só pagar ou desistir), snipe antes do showdown,
+   SAFE com 75 fichas (a sobra vai para quem continua),
+   último eliminado. Morte súbita na rodada 40: vence quem tiver mais fichas. */
 'use strict';
+
+/* Morte súbita: se ninguém vencer até esta rodada, vence quem tiver mais
+   fichas ao fim dela (empate no topo: o humano vence o desempate). */
+var SUDDEN_DEATH_ROUND = 40;
 
 /* ================= NÚCLEO PURO ================= */
 
@@ -172,7 +178,9 @@ function visibleGuessFromShared(shared) {
   if (maxRun >= 4)
     return { category: CAT_BY_KEY.straight, top: runHi, strength: 0.65 };
   if (maxRun === 3)
-    return { category: CAT_BY_KEY.straight, top: runHi + 1, strength: 0.2 };
+    // A carta 11 não existe: uma sequência de 3 terminada em 10 só pode
+    // virar straight até 10 (ex.: compartilhadas [8,9,10,6]).
+    return { category: CAT_BY_KEY.straight, top: Math.min(runHi + 1, 10), strength: 0.2 };
   return null;
 }
 
@@ -221,6 +229,64 @@ function splitPot(pot, winners) {
   return out;
 }
 
+/* Fim de rodada: SAFE + eliminação, com a sobra do SAFE distribuída.
+   Quem chega a 75 paga 75 e fica SAFE; o que passar de 75 não some:
+   é distribuído 1 a 1 entre os jogadores que continuam — primeiro
+   1 ficha para quem estiver com 0 (e escapa da eliminação) e o resto
+   em rodízio. Retorna os eventos [{type:'safe'|'eliminated', ...}]
+   para o log da UI / do simulador. */
+function settleRoundEnd(players) {
+  var events = [];
+  var surplus = 0;
+  players.forEach(function (p) {
+    if (!p.safe && !p.eliminated && p.chips >= 75) {
+      var extra = p.chips - 75;
+      surplus += extra;
+      p.chips = 0;
+      p.safe = true;
+      events.push({ type: 'safe', id: p.id, name: p.name, surplus: extra });
+    }
+  });
+  if (surplus > 0) {
+    var recipients = players.filter(function (p) { return !p.safe && !p.eliminated; });
+    recipients.forEach(function (p) {
+      if (surplus > 0 && p.chips <= 0) { p.chips += 1; surplus -= 1; }
+    });
+    var i = 0;
+    while (surplus > 0 && recipients.length) {
+      recipients[i % recipients.length].chips += 1;
+      surplus -= 1;
+      i++;
+    }
+  }
+  players.forEach(function (p) {
+    if (!p.safe && !p.eliminated && p.chips <= 0) {
+      p.chips = 0;
+      p.eliminated = true;
+      events.push({ type: 'eliminated', id: p.id, name: p.name });
+    }
+  });
+  return events;
+}
+
+/* Morte súbita: decide a partida ao fim da rodada-limite pelo maior stack.
+   players: todos; active: só quem continua. Empate no topo: o humano
+   (primeiro da lista) vence o desempate. Retorna null se não houver
+   jogadores ativos. */
+function suddenDeathResult(players, active, round) {
+  if (!active.length) return null;
+  var leader = active.slice().sort(function (a, b) { return b.chips - a.chips; })[0];
+  var humanWins = leader.id === players[0].id;
+  return {
+    over: true,
+    winner: humanWins ? 'human' : 'bots',
+    win: humanWins,
+    reason: humanWins
+      ? 'Morte súbita na rodada ' + round + ': você tinha mais fichas (' + leader.chips + ').'
+      : 'Morte súbita na rodada ' + round + ': ' + leader.name + ' tinha mais fichas (' + leader.chips + ').',
+  };
+}
+
 /* ---- Bots ---- */
 
 /* Paga a aposta? score = força parcial (0-100). */
@@ -237,6 +303,9 @@ function botShouldPay(score, stake, chips, round, rng) {
 function botChooseSnipe(botId, targets, shared, rng) {
   var guess = visibleGuessFromShared(shared);
   if (!guess || !targets.length) return null;
+  // Defesa: um palpite fora de 1-10 (ex.: carta 11) nunca é válido.
+  if (typeof guess.top !== 'number' || guess.top < 1 || guess.top > 10) return null;
+  if (!CATEGORIES[guess.category]) return null;
   var p = guess.strength;
   if (rng() > p) return null;
   var target = targets[Math.floor(rng() * targets.length)];
@@ -267,6 +336,11 @@ function simulateMatch(numPlayers, seed) {
       if (allZeroed) return { over: true, winner: 'human', reason: 'Você zerou todos os robôs.' };
       return { over: true, winner: 'bots', reason: 'Todos os robôs ficaram SAFE; você é o último e está eliminado.' };
     }
+    // Morte súbita: ninguém venceu até a rodada-limite — vence o maior stack.
+    if (round >= SUDDEN_DEATH_ROUND) {
+      var sd = suddenDeathResult(players, active(), round);
+      if (sd) return { over: true, winner: sd.winner, reason: sd.reason };
+    }
     return { over: false };
   }
   while (round < 300) {
@@ -277,6 +351,8 @@ function simulateMatch(numPlayers, seed) {
         log: log };
     }
     round++;
+    if (round === SUDDEN_DEATH_ROUND)
+      log.push('Rodada ' + round + ': morte súbita — vence quem tiver mais fichas ao fim dela.');
     var act = active();
     if (act.length < 2) break;
     var deck = shuffle(buildDeck(), rng);
@@ -292,14 +368,16 @@ function simulateMatch(numPlayers, seed) {
     [1, 2].forEach(function (betRound) {
       if (endedEarly) return;
       var stake = betRound === 1 ? 1 : 2;
-      var withChips = inHand.filter(function (p) { return p.chips > 0; });
-      var eff = withChips.length
-        ? Math.min(stake, Math.min.apply(null, withChips.map(function (p) { return p.chips; })))
-        : 0;
       var revealed = betRound === 1 ? shared.slice(0, 2) : shared;
       inHand.slice().forEach(function (p) {
         if (endedEarly) return;
         if (p.chips <= 0) return; // all-in segue
+        // O teto da aposta é recalculado a cada decisão: se o menor stack
+        // desistiu, a aposta volta a subir para quem resta na mão.
+        var withChips = inHand.filter(function (q) { return q.chips > 0; });
+        var eff = withChips.length
+          ? Math.min(stake, Math.min.apply(null, withChips.map(function (q) { return q.chips; })))
+          : 0;
         var score = describePartial(hands[p.id].priv.concat(revealed)).score;
         if (botShouldPay(score, eff, p.chips, betRound, rng)) {
           p.chips -= eff; pot += eff;
@@ -337,9 +415,13 @@ function simulateMatch(numPlayers, seed) {
         res.winners.map(function (w) { return w.name; }).join(', ') +
         (res.allSniped ? ' (todas snipadas — pote dividido)' : '') + '.');
     }
-    act.forEach(function (p) {
-      if (p.chips >= 75) { p.chips -= 75; p.safe = true; log.push(p.name + ' ficou SAFE.'); }
-      else if (p.chips <= 0) { p.chips = 0; p.eliminated = true; log.push(p.name + ' eliminado.'); }
+    settleRoundEnd(players).forEach(function (ev) {
+      if (ev.type === 'safe') {
+        log.push(ev.name + ' ficou SAFE.' +
+          (ev.surplus > 0 ? ' (sobra de ' + ev.surplus + ' distribuída.)' : ''));
+      } else if (ev.type === 'eliminated') {
+        log.push(ev.name + ' eliminado.');
+      }
     });
   }
   return { winner: 'timeout', reason: 'Partida não terminou em 300 rodadas.',
@@ -356,6 +438,8 @@ if (typeof module !== 'undefined' && module.exports) {
     compareEval: compareEval, describePartial: describePartial,
     visibleGuessFromShared: visibleGuessFromShared,
     resolveShowdown: resolveShowdown, splitPot: splitPot,
+    settleRoundEnd: settleRoundEnd, suddenDeathResult: suddenDeathResult,
+    SUDDEN_DEATH_ROUND: SUDDEN_DEATH_ROUND,
     botShouldPay: botShouldPay, botChooseSnipe: botChooseSnipe,
     simulateMatch: simulateMatch,
   };
@@ -468,6 +552,8 @@ if (typeof document !== 'undefined') (function () {
     G.startIdx = (G.round - 1) % act.length;
     G.turnOrder = act.slice(G.startIdx).concat(act.slice(0, G.startIdx));
     log('Rodada ' + G.round + ': ante de 1 ficha. 2 cartas compartilhadas reveladas.');
+    if (G.round === SUDDEN_DEATH_ROUND)
+      log('Morte súbita: última rodada — vence quem tiver mais fichas ao fim dela (empate: você vence).');
     startBettingRound(1);
     render();
   }
@@ -498,6 +584,9 @@ if (typeof document !== 'undefined') (function () {
 
   function advanceBetting() {
     if (G.over) return;
+    // O teto da aposta é recalculado a cada vez: se o menor stack desistiu,
+    // a aposta volta a subir para quem resta na mão.
+    G.betEff = effectiveStake(G.betStake);
     // Pula quem já agiu, desistiu ou está all-in.
     while (G.turnPos < G.turnOrder.length) {
       var p = currentActor();
@@ -566,15 +655,35 @@ if (typeof document !== 'undefined') (function () {
     var alive = inHandPlayers();
     if (alive.length === 1) {
       var w = alive[0];
+      var amount = G.pot;
       w.chips += G.pot;
       log(w.name + ' levou ' + G.pot + ' fichas — todos os outros desistiram.');
       toast(w.name + ' levou o pote (' + G.pot + ' 🪙)');
       G.pot = 0;
+      // Sem showdown aqui: mostra o card de resultado com o botão
+      // "Próxima rodada" ANTES de finishRound(), senão a tela trava
+      // (o botão mora dentro desse card escondido).
+      renderFoldWin(w, amount);
       finishRound();
       return;
     }
     if (G.phase === 'bet1') { startBettingRound(2); return; }
     startSnipePhase();
+  }
+
+  /* Resultado da rodada encerrada por desistência: mostra o card de
+     resultado (com o botão "Próxima rodada") sem revelar as mãos. */
+  function renderFoldWin(winner, amount) {
+    G.phase = 'foldwin';
+    $('showdown-result').innerHTML =
+      '<div class="winner-banner">' + esc(winner.name) + ' venceu a rodada!</div>' +
+      '<div class="showdown-row winner"><span>🏆 ' + esc(winner.name) +
+      ' levou o pote</span><span>' + amount + ' 🪙</span></div>' +
+      '<p class="hint center">Todos os outros desistiram — sem showdown.</p>';
+    $('showdown-card').classList.remove('hidden');
+    $('action-title').textContent = 'Fim da rodada';
+    $('action-area').innerHTML =
+      '<p class="turn-note">Confira o resultado e avance para a próxima rodada.</p>';
   }
 
   /* ---------- snipe ---------- */
@@ -664,10 +773,23 @@ if (typeof document !== 'undefined') (function () {
   }
 
   function recordSnipe(player, s) {
+    // Defesa: palpite fora de 1-10 (ex.: carta 11, que não existe) ou com
+    // tipo inválido nunca entra no jogo — conta como passe, sem travar a fase.
+    var target = s && G.players.filter(function (p) { return p.id === s.target; })[0];
+    if (!s || !target || target.id === player.id ||
+        typeof s.top !== 'number' || s.top < 1 || s.top > 10 ||
+        !CATEGORIES[s.category]) {
+      G.acted[player.id] = true;
+      G.turnPos++;
+      log('⚠️ Snipe inválido de ' + player.name + ' ignorado (número fora de 1–10).');
+      if (!player.isBot) toast('Palpite inválido — o número precisa ser de 1 a 10.');
+      render();
+      advanceSnipe();
+      return;
+    }
     G.snipes.push(s);
     G.acted[player.id] = true;
     G.turnPos++;
-    var target = G.players.filter(function (p) { return p.id === s.target; })[0];
     log('🎯 ' + player.name + ' snipou ' + target.name + ': ' + snipeText(s) + '!');
     render();
     advanceSnipe();
@@ -726,19 +848,29 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- fim da rodada / partida ---------- */
   function finishRound() {
     render();
-    // SAFE / eliminação
-    activePlayers().forEach(function (p) {
-      if (p.chips >= 75) {
-        p.chips -= 75; p.safe = true;
-        log('🛡️ ' + p.name + ' chegou a 75 fichas, pagou e ficou SAFE!');
-      } else if (p.chips <= 0) {
-        p.chips = 0; p.eliminated = true;
-        log('💀 ' + p.name + ' ficou com 0 fichas e foi eliminado!');
+    // SAFE / eliminação (a sobra do SAFE é distribuída — ver settleRoundEnd)
+    settleRoundEnd(G.players).forEach(function (ev) {
+      if (ev.type === 'safe') {
+        log('🛡️ ' + ev.name + ' chegou a 75 fichas, pagou e ficou SAFE!' +
+          (ev.surplus > 0 ? ' Sobra de ' + ev.surplus + ' distribuída a quem continua.' : ''));
+      } else if (ev.type === 'eliminated') {
+        log('💀 ' + ev.name + ' ficou com 0 fichas e foi eliminado!');
       }
     });
     render();
     var end = checkEnd();
     if (end) { later(function () { endMatch(end); }, 900); return; }
+    // Segurança anti-travamento: o botão "Próxima rodada" mora dentro de
+    // #showdown-card. Se o card estiver escondido por qualquer caminho,
+    // mostre-o para a rodada continuar.
+    if ($('showdown-card').classList.contains('hidden')) {
+      if (!$('showdown-result').innerHTML) {
+        $('showdown-result').innerHTML =
+          '<div class="winner-banner">Fim da rodada ' + G.round + '</div>';
+      }
+      $('showdown-card').classList.remove('hidden');
+      $('action-title').textContent = 'Fim da rodada';
+    }
     $('btn-next-round').onclick = function () { nextRound(); };
   }
 
@@ -752,6 +884,16 @@ if (typeof document !== 'undefined') (function () {
       var allZeroed = bots.every(function (b) { return b.eliminated; });
       if (allZeroed) return { win: true, reason: 'Você zerou todos os robôs. Você venceu a partida!' };
       return { win: false, reason: 'Todos os robôs ficaram SAFE antes de você. Você é o último que sobrou — e está eliminado.' };
+    }
+    // Morte súbita: ninguém venceu até a rodada-limite — vence o maior stack.
+    if (G.round >= SUDDEN_DEATH_ROUND) {
+      var sd = suddenDeathResult(G.players, activePlayers(), G.round);
+      if (sd) {
+        return { win: sd.win,
+          reason: sd.win
+            ? sd.reason + ' Você venceu a partida!'
+            : sd.reason + ' Você foi eliminado.' };
+      }
     }
     return null;
   }
@@ -773,7 +915,8 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- render ---------- */
   function phaseName() {
-    return { bet1: 'Aposta 1', bet2: 'Aposta 2', snipe: 'Snipe 🎯', showdown: 'Showdown' }[G.phase] || '—';
+    return { bet1: 'Aposta 1', bet2: 'Aposta 2', snipe: 'Snipe 🎯',
+      showdown: 'Showdown', foldwin: 'Fim da rodada' }[G.phase] || '—';
   }
 
   function render() {
@@ -808,11 +951,14 @@ if (typeof document !== 'undefined') (function () {
       sharedHTML += G.shared[i] !== undefined ? cardHTML(G.shared[i]) : cardHTML(null);
     }
     $('shared').innerHTML = sharedHTML;
-    $('shared-hint').textContent = G.shared.length === 2
-      ? '2 cartas reveladas — aposte 1 ficha ou desista.'
-      : G.shared.length === 4
-        ? '4 cartas reveladas — aposte 2 fichas ou desista.'
-        : '—';
+    // O texto depende da fase, não só de quantas cartas há na mesa:
+    // com 4 cartas reveladas o jogo pode estar em aposta, snipe ou showdown.
+    $('shared-hint').textContent =
+      G.phase === 'bet1' ? '2 cartas reveladas — aposte 1 ficha ou desista.' :
+      G.phase === 'bet2' ? '4 cartas reveladas — aposte 2 fichas ou desista.' :
+      G.phase === 'snipe' ? '4 cartas reveladas — fase do snipe: adivinhe a mão de um adversário.' :
+      G.phase === 'showdown' ? 'Showdown — mãos reveladas.' :
+      G.phase === 'foldwin' ? 'Rodada encerrada por desistência — sem showdown.' : '—';
     if (me.priv.length) {
       $('my-cards').innerHTML = me.priv.map(function (v) { return cardHTML(v); }).join('');
       var avail = me.priv.concat(G.shared);

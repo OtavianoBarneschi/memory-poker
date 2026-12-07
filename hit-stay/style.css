@@ -127,6 +127,8 @@ body {
   border: 2px solid #e8b73a55;
 }
 .pcard-back { font-size: 1.6rem; }
+.pcard.revealable { cursor: pointer; outline: 2px dashed var(--gold); outline-offset: 2px; }
+.pcard.revealable:hover, .pcard.revealable:active { transform: translateY(-4px); box-shadow: 0 6px 16px rgba(0,0,0,.5); }
 .pcard-tag {
   position: absolute; bottom: 3px; left: 0; right: 0; text-align: center;
   font-size: .58rem; font-weight: 800; color: var(--muted); text-transform: uppercase;

@@ -67,12 +67,73 @@ H.startRound(st);
 var dealt = st.players.reduce(function (n, p) { return n + p.hand.length; }, 0);
 check('5 jogadores recebem 3 cartas cada', dealt === 15, 'dealt=' + dealt);
 check('baralho restante = 20 após distribuir', st.deck.length === 20);
-check('cada jogador mostra 1 carta virada',
-  st.players.every(function (p) { return p.hand.filter(function (c) { return c.up; }).length === 1; }));
+check('robôs revelam 1 carta cada; humano ainda não escolheu (0 viradas)',
+  st.players.slice(1).every(function (p) { return p.hand.filter(function (c) { return c.up; }).length === 1; }) &&
+  st.players[0].hand.filter(function (c) { return c.up; }).length === 0);
+H.revealCard(st, st.players[0], 2);
+check('humano revela a carta escolhida (índice 2)',
+  st.players[0].hand[2].up === true &&
+  st.players[0].hand.filter(function (c) { return c.up; }).length === 1);
+var rcIdx = H.botRevealChoice(st.players[1], st);
+check('botRevealChoice devolve índice válido (0..2)',
+  rcIdx >= 0 && rcIdx <= 2, 'idx=' + rcIdx);
 check('ante da rodada 1 = 1 e pote inicial = 5', st.ante === 1 && st.pot === 5, 'ante=' + st.ante + ' pot=' + st.pot);
 check('limite entre 5 e 12', st.limit >= 5 && st.limit <= 12, 'limit=' + st.limit);
 check('fichas conservadas no início (5x29 + pote 5 = 150)',
   st.players.reduce(function (s, p) { return s + p.chips; }, 0) + st.pot === 150);
+
+/* --- Teto da 2ª aposta (regressão: cap recalculado antes da bet2) --- */
+var stC = H.newMatch('Você');
+H.startRound(stC);
+stC.players[1].chips = 2;              // ainda na mão, com poucas fichas
+stC.players[2].folded = true;          // desistente com 1 ficha: não conta
+stC.players[2].chips = 1;
+H.recalcCap(stC);
+check('recalcCap usa o menor stack de quem ainda está na mão (2, não 1 do desistente)',
+  stC.cap === 2, 'cap=' + stC.cap);
+H.beginBet2(stC);
+check('beginBet2 muda a fase para bet2 e recalcula o teto',
+  stC.phase === 'bet2' && stC.cap === 2, 'phase=' + stC.phase + ' cap=' + stC.cap);
+
+// Partidas escritas à mão (mesmo fluxo de simulateMatch) conferindo o
+// teto em TODA 2ª aposta — e quantas vezes o teto antigo estaria errado.
+var bet2Rounds = 0, staleCaps = 0, flowOk = true;
+for (var fm = 0; fm < 30; fm++) {
+  var s2 = H.newMatch('Você');
+  var guard2 = 0;
+  while (!s2.matchOver && guard2++ < 300) {
+    H.startRound(s2);
+    H.revealCard(s2, s2.players[0], H.botRevealChoice(s2.players[0], s2));
+    var g2 = 0, r2;
+    do { r2 = H.stepBetting(s2, function (p, s) { return H.botBetDecision(p, s); }); }
+    while (r2.status === 'continue' && ++g2 < 1000);
+    if (H.contenders(s2).length > 1) {
+      H.endBettingRound(s2);
+      s2.phase = 'hit';
+      s2.turnIdx = (s2.dealer + 1) % H.NUM_PLAYERS;
+      g2 = 0;
+      do { r2 = H.stepHit(s2, function (p, s) { return H.botHitDecision(p, s); }); }
+      while (r2.status === 'continue' && ++g2 < 1000);
+      var expectCap = Math.min.apply(null,
+        H.contenders(s2).map(function (p) { return p.chips; }));
+      if (s2.cap !== expectCap) staleCaps++;
+      H.beginBet2(s2);
+      bet2Rounds++;
+      if (s2.cap !== expectCap) { flowOk = false; console.log('  cap errado: ' + s2.cap + ' != ' + expectCap); }
+      g2 = 0;
+      do { r2 = H.stepBetting(s2, function (p, s) { return H.botBetDecision(p, s); }); }
+      while (r2.status === 'continue' && ++g2 < 1000);
+      H.finishRound(s2, 'showdown');
+    } else {
+      H.finishRound(s2, 'fold');
+    }
+  }
+  var sum2 = s2.players.reduce(function (s, p) { return s + p.chips; }, 0);
+  if (!s2.matchOver || sum2 !== 150) { flowOk = false; console.log('  partida escrita #' + fm + ' inválida'); }
+}
+check('teto da 2ª aposta correto em todas as rodadas (' + bet2Rounds + ' bet2, ' +
+  staleCaps + ' teriam o teto defasado sem o recálculo)',
+  flowOk && bet2Rounds > 0);
 
 /* --- Simulação de partidas completas vs bots --- */
 var simWins = {};

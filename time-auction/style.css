@@ -177,6 +177,8 @@ h2 { font-size: 1.1rem; }
 .ranking .rname small { display: block; color: var(--muted); font-weight: 400; font-size: .8rem; }
 .ranking .rscore { font-weight: 800; font-variant-numeric: tabular-nums; }
 .ranking .rscore small { display: block; color: var(--muted); font-weight: 400; font-size: .75rem; text-align: right; }
+.ranking li.out { opacity: .75; }
+.ranking .out-tag { font-size: .72rem; color: var(--red); font-weight: 700; }
 
 .modal {
   position: fixed; inset: 0; background: rgba(0, 0, 0, .7);

@@ -39,9 +39,9 @@ function stoneValues(total) {
   return out;
 }
 
-/** ms -> "M:SS" (tempo restante). */
+/** ms -> "M:SS" (tempo restante). Arredonda para baixo: nunca mostra mais tempo do que o jogador tem. */
 function formatClock(ms) {
-  var s = Math.max(0, Math.ceil(ms / 1000));
+  var s = Math.max(0, Math.floor(ms / 1000));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
 
@@ -57,23 +57,31 @@ function netScore(p) { return p.points - p.minus; }
 /**
  * Regra da casa (-1): com 2+ apostadores, quem soltou primeiro leva -1.
  * `releases` ordenados por atMs. Empate no primeiro a soltar (0,1 s) -> null.
+ * Soltura forçada (tempo zerado, botão empurrado para fora) NÃO conta como
+ * "soltar primeiro": só solturas voluntárias entram na conta.
  */
 function computeMinus(releases, bidderCount) {
   if (bidderCount < 2 || !releases || releases.length === 0) return null;
-  var first = releases[0];
-  for (var i = 1; i < releases.length; i++) {
-    if (releases[i].atMs - first.atMs <= TIE_MS) return null;
+  var voluntary = releases.filter(function (r) { return !r.forced; });
+  if (voluntary.length === 0) return null;
+  var first = voluntary[0];
+  for (var i = 1; i < voluntary.length; i++) {
+    if (voluntary[i].atMs - first.atMs <= TIE_MS) return null;
   }
   return first.playerId;
 }
 
 /**
  * Resolve um leilão a partir dos apostadores e das solturas (ordenadas).
- * releases: [{playerId, atMs}] — só as solturas que aconteceram.
+ * releases: [{playerId, atMs, forced?}] — só as solturas que aconteceram.
  * Retorna {winnerId, voided, minusId, endAtMs, reason}.
- * O vencedor é quem ficou segurando por último; a decisão só se confirma
- * 0,1 s depois da soltura que deixou 1 segurando — se alguém soltar nessa
- * janela, é empate e o leilão é anulado.
+ * O vencedor é quem ficou segurando por último. O leilão SÓ termina quando
+ * o último segurando solta ou é empurrado para fora (tempo zerado): a
+ * janela de 0,1 s serve só para julgar empate — se o último soltar até
+ * 0,1 s depois da soltura que o deixou sozinho, o leilão é anulado.
+ * Enquanto houver 1 segurando e ele não soltou, retorna reason
+ * 'sem desfecho' (leilão ainda rolando). Fonte única de verdade do fim
+ * do leilão: o motor chama esta função a cada soltura.
  */
 function resolveAuction(bidderIds, releases) {
   if (bidderIds.length === 0) {
@@ -85,12 +93,21 @@ function resolveAuction(bidderIds, releases) {
   var holders = {};
   bidderIds.forEach(function (id) { holders[id] = true; });
   var used = [];
+  var candidate = null, candidateSince = 0;
   for (var i = 0; i < releases.length; i++) {
     var rel = releases[i];
     used.push(rel);
     delete holders[rel.playerId];
     var remaining = Object.keys(holders);
     if (remaining.length === 0) {
+      if (candidate != null) {
+        // O último segurando soltou (ou foi empurrado): empate se foi até
+        // 0,1 s depois da soltura que o deixou sozinho; senão, ele vence.
+        if (rel.atMs - candidateSince <= TIE_MS) {
+          return { winnerId: null, voided: true, minusId: computeMinus(used, bidderIds.length), endAtMs: rel.atMs, reason: 'empate de 0,1 s' };
+        }
+        return { winnerId: parseInt(candidate, 10), voided: false, minusId: computeMinus(used, bidderIds.length), endAtMs: rel.atMs, reason: 'último segurando' };
+      }
       return { winnerId: null, voided: true, minusId: computeMinus(used, bidderIds.length), endAtMs: rel.atMs, reason: 'todos soltaram juntos' };
     }
     if (remaining.length === 1) {
@@ -98,12 +115,8 @@ function resolveAuction(bidderIds, releases) {
       if (prev && rel.atMs - prev.atMs <= TIE_MS) {
         return { winnerId: null, voided: true, minusId: computeMinus(used, bidderIds.length), endAtMs: rel.atMs, reason: 'empate de 0,1 s' };
       }
-      var next = releases[i + 1];
-      if (next && next.atMs - rel.atMs <= TIE_MS) {
-        used.push(next);
-        return { winnerId: null, voided: true, minusId: computeMinus(used, bidderIds.length), endAtMs: next.atMs, reason: 'empate de 0,1 s' };
-      }
-      return { winnerId: parseInt(remaining[0], 10), voided: false, minusId: computeMinus(used, bidderIds.length), endAtMs: rel.atMs + TIE_MS, reason: 'último segurando' };
+      candidate = remaining[0];
+      candidateSince = rel.atMs;
     }
   }
   return { winnerId: null, voided: true, minusId: computeMinus(used, bidderIds.length), endAtMs: used.length ? used[used.length - 1].atMs : 0, reason: 'sem desfecho' };
@@ -112,6 +125,9 @@ function resolveAuction(bidderIds, releases) {
 /**
  * Aplica o resultado de um leilão aos jogadores.
  * holdMsById: ms segurados por jogador (quem soltou: atMs; vencedor: endAtMs).
+ * ÚNICA dedução de tempo deste caminho: quem chama com holdMs preenchido
+ * não pode ter descontado antes. O motor do navegador desconta ao vivo no
+ * tick e por isso chama com holdMsById vazio — nunca descontar duas vezes.
  */
 function applyAuctionResult(players, stone, result, holdMsById) {
   players.forEach(function (p) {
@@ -278,7 +294,7 @@ if (typeof document !== 'undefined') {
       auctionIndex: 0, phase: 'setup', stone: 1,
       joinElapsedMs: 0, elapsedMs: 0,
       holding: {}, releases: [], bidders: [],
-      botPlan: {}, pendingWin: null, outcomes: [],
+      botPlan: {}, outcomes: [],
       timerId: null
     };
     $('history').innerHTML = '<li class="hint">Nenhum leilão concluído ainda.</li>';
@@ -303,7 +319,6 @@ if (typeof document !== 'undefined') {
     G.holding = {};
     G.releases = [];
     G.bidders = [];
-    G.pendingWin = null;
     G.botPlan = {};
     // Robôs decidem se entram e quando apertam na contagem.
     G.players.forEach(function (p) {
@@ -360,12 +375,6 @@ if (typeof document !== 'undefined') {
         }
       });
       if (G.phase !== 'bidding') return; // o leilão pode ter acabado acima
-      if (G.pendingWin && G.elapsedMs >= G.pendingWin.triggerAtMs + TIE_MS) {
-        var winner = G.pendingWin.candidate;
-        G.pendingWin = null;
-        endAuction(winner, false, 'último segurando', G.elapsedMs);
-        return;
-      }
       $('big-timer').textContent = formatElapsed(G.elapsedMs);
     }
   }
@@ -374,12 +383,12 @@ if (typeof document !== 'undefined') {
     var bidders = G.players.filter(function (p) { return G.holding[p.id] && p.remainingMs > 0; });
     G.bidders = bidders.map(function (p) { return p.id; });
     if (bidders.length === 0) {
-      endAuction(null, true, 'ninguém entrou', 0);
+      endAuction();
       return;
     }
     if (bidders.length === 1) {
       // Um só entrou: leva a pedra sem gastar tempo.
-      endAuction(bidders[0].id, false, 'único apostador', 0);
+      endAuction();
       return;
     }
     // 2+ apostando: começa a disputa. Robôs planejam quanto vão segurar.
@@ -403,6 +412,12 @@ if (typeof document !== 'undefined') {
     if (!G || (G.phase !== 'join' && G.phase !== 'bidding')) return;
     var p = G.players[id];
     if (!p || p.remainingMs <= 0 || G.holding[id]) return;
+    if (G.phase === 'bidding') {
+      // Na disputa só entra quem entrou no leilão (G.bidders); quem já
+      // soltou não volta — soltar é desistir de vez neste leilão.
+      if (G.bidders.indexOf(id) === -1) return;
+      if (G.releases.some(function (r) { return r.playerId === id; })) return;
+    }
     G.holding[id] = true;
     var btn = document.querySelector('[data-player="' + id + '"]');
     if (btn) btn.classList.add('holding');
@@ -418,52 +433,40 @@ if (typeof document !== 'undefined') {
     if (G.phase !== 'bidding') return;
     var rel = { playerId: id, atMs: G.elapsedMs, forced: !!forced };
     G.releases.push(rel);
-    var holdingIds = Object.keys(G.holding).map(function (x) { return parseInt(x, 10); });
-    if (holdingIds.length === 0) {
-      endAuction(null, true, 'todos soltaram juntos', G.elapsedMs);
+    // resolveAuction é a fonte única de verdade do fim do leilão: enquanto
+    // houver 1 segurando e ele não soltou, o leilão continua rolando (o
+    // vencedor paga todo o tempo que segurar, sem fim antecipado de +0,1 s).
+    var result = resolveAuction(G.bidders, G.releases);
+    if (result.reason === 'sem desfecho') {
+      updateHoldButtons();
       return;
     }
-    if (holdingIds.length === 1) {
-      var prev = G.releases[G.releases.length - 2];
-      if (prev && rel.atMs - prev.atMs <= TIE_MS) {
-        endAuction(null, true, 'empate de 0,1 s', G.elapsedMs);
-        return;
-      }
-      // Aguarda 0,1 s: se alguém soltar nessa janela, é empate e anula.
-      G.pendingWin = { candidate: holdingIds[0], triggerAtMs: rel.atMs };
-    }
-    updateHoldButtons();
+    endAuction(result);
   }
 
-  function endAuction(winnerId, voided, reason, endAtMs) {
+  // result opcional: se omitido, resolve a partir do estado atual.
+  function endAuction(result) {
     stopTimer();
     G.phase = 'between';
-    G.pendingWin = null;
-    var result = {
-      winnerId: winnerId, voided: voided,
-      minusId: computeMinus(G.releases, G.bidders.length),
-      endAtMs: endAtMs, reason: reason
-    };
-    // Tempo gasto: quem soltou, o tempo até soltar; o vencedor, até o fim.
-    var holdMsById = {};
-    G.releases.forEach(function (r) { holdMsById[r.playerId] = r.atMs; });
-    if (!voided && winnerId != null && G.bidders.length > 1) {
-      holdMsById[winnerId] = endAtMs;
-    }
-    applyAuctionResult(G.players, G.stone, result, holdMsById);
+    result = result || resolveAuction(G.bidders, G.releases);
+    // O tempo já foi descontado ao vivo pelo tick enquanto cada um segurava;
+    // aqui só entram pontos e pedra -1 — passar holdMs vazio, sem 2ª dedução.
+    applyAuctionResult(G.players, G.stone, result, {});
     G.outcomes.push({ index: G.auctionIndex, stone: G.stone, result: result });
     renderScoreboard();
     renderStonesStrip();
     updateHoldButtons();
 
     var title, text;
-    if (voided) {
+    if (result.voided) {
       title = '🚫 Leilão anulado';
-      text = reason === 'ninguém entrou'
+      text = result.reason === 'ninguém entrou'
         ? 'Ninguém entrou no leilão. A pedra ' + G.stone + ' não foi para ninguém.'
-        : 'Os dois últimos soltaram com 0,1 s de diferença. A pedra ' + G.stone + ' não foi para ninguém.';
+        : result.reason === 'empate de 0,1 s'
+        ? 'Os dois últimos soltaram com 0,1 s de diferença. A pedra ' + G.stone + ' não foi para ninguém.'
+        : 'Todos soltaram juntos. A pedra ' + G.stone + ' não foi para ninguém.';
     } else {
-      var w = G.players[winnerId];
+      var w = G.players[result.winnerId];
       title = '💎 ' + w.name + ' levou a pedra!';
       text = 'Pedra de ' + G.stone + (G.stone === 1 ? ' ponto' : ' pontos') + '.';
       if (G.bidders.length === 1) text += ' Entrou sozinho, sem gastar tempo.';
@@ -476,7 +479,7 @@ if (typeof document !== 'undefined') {
     $('result-text').textContent = text;
     $('btn-next').textContent = G.auctionIndex >= G.totalAuctions ? '🏆 Ver resultado final' : '➜ Próximo leilão';
     $('between-panel').classList.remove('hidden');
-    $('big-timer').textContent = formatElapsed(endAtMs);
+    $('big-timer').textContent = formatElapsed(result.endAtMs);
     $('big-timer').classList.add('small');
     $('phase-text').textContent = 'Leilão encerrado. Confira o placar e avance.';
     addHistory(G.auctionIndex, G.stone, result);
@@ -508,7 +511,9 @@ if (typeof document !== 'undefined') {
   function renderScoreboard() {
     var box = $('score-rows');
     box.innerHTML = '';
-    var hideTime = G.phase === 'bidding';
+    // Tempos escondidos na contagem de entrada e na disputa: só o tempo do
+    // leilão aparece; entre os leilões os tempos voltam a aparecer.
+    var hideTime = G.phase === 'join' || G.phase === 'bidding';
     G.players.forEach(function (p) {
       var row = document.createElement('div');
       row.className = 'score-row' + (p.remainingMs <= 0 ? ' out' : '');
@@ -616,9 +621,12 @@ if (typeof document !== 'undefined') {
     list.innerHTML = '';
     ranking.forEach(function (p, i) {
       var li = document.createElement('li');
+      var out = p.remainingMs <= 0;
+      if (out) li.classList.add('out');
       li.innerHTML =
         '<span class="pos">' + (i + 1) + 'º</span>' +
         '<span class="rname">' + escapeHtml(p.name) +
+        (out ? ' <span class="tag out-tag">⏰ sem tempo</span>' : '') +
         '<small>' + p.points + ' pts • ' + p.minus + ' pedra(s) −1</small></span>' +
         '<span class="rscore">' + netScore(p) + ' pts<small>tempo ' + formatClock(p.remainingMs) + '</small></span>';
       list.appendChild(li);

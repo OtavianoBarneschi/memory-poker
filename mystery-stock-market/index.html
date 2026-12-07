@@ -35,7 +35,7 @@
   <section class="secret-box" id="secretBox">
     <div>
       <h2>🕵️ Segredo <span class="tag">1 vez por partida</span></h2>
-      <p>Esconda uma ação por <strong>2 rodadas</strong>: preço, volume e posição ficam ocultos — e você não poderá negociá-la nesse período. O preço continua se movendo por trás do véu.</p>
+      <p>Esconda uma ação por <strong>2 rodadas</strong>: preço, volume, variação e posição ficam ocultos. Você ainda pode negociá-la <strong>às cegas</strong> (o botão Máx fica desligado, pois revelaria o preço). Efeito real: os <strong>robôs param de negociar essa ação</strong> por 2 rodadas e o volume dela cai ao piso. O preço continua se movendo por trás do véu.</p>
     </div>
     <div class="secret-controls">
       <select id="secretSelect" aria-label="Ação para esconder"></select>
@@ -60,7 +60,7 @@
     </section>
     <section class="panel" id="aiPanel">
       <h2>🤖 Robôs do mercado</h2>
-      <p class="muted">Os robôs negociam todo fim de rodada e movem o volume. Leia os sinais.</p>
+      <p class="muted">Os robôs negociam todo fim de rodada e o volume de cada ação é a soma das negociações deles nela. Leia os sinais — e lembre-se: ação sob Segredo some daqui por 2 rodadas.</p>
       <ul class="ai-feed" id="aiFeed"></ul>
     </section>
   </div>
@@ -75,10 +75,11 @@
       <li>Você começa com <strong>R$ 100.000</strong> e <strong>24 rodadas</strong>.</li>
       <li>São <strong>7 ações</strong>, todas começando em <strong>R$ 10.000</strong> e nunca abaixo de <strong>R$ 100</strong>.</li>
       <li>Em cada rodada, compre e venda no seu terminal. Depois clique em <strong>Encerrar rodada</strong>: os robôs negociam, o volume muda e cada ação se move pela sua <strong>regra secreta</strong>.</li>
-      <li>Cada ação tem uma regra própria e determinística (ex.: dobrar de tempos em tempos, seguir o volume, reagir a outra ação). Você só vê <strong>fragmentos</strong>: 1 pista no início, mais nas rodadas <strong>5, 10 e 15</strong>, e a regra completa na <strong>rodada 20</strong>.</li>
-      <li>Observe o <strong>volume</strong> e o <strong>histórico de preços</strong> de cada ação (toque no gráfico) para deduzir as regras antes dos outros.</li>
-      <li><strong>Segredo</strong> (1 vez por partida): esconda uma ação por 2 rodadas. Preço, volume e posição ficam ocultos e ela não pode ser negociada — use para proteger uma aposta ou despistar o mercado.</li>
-      <li>Após a rodada 24, vence quem tiver o maior patrimônio (<strong>caixa + ações</strong>). Patamares: <strong>R$ 1,5 mi</strong> (Bronze), <strong>R$ 3 mi</strong> (Ouro) e <strong>R$ 6 mi</strong> (Lenda).</li>
+      <li>Cada ação tem uma regra própria e determinística (ex.: disparar de tempos em tempos, seguir o volume, reagir a outra ação). Você só vê <strong>fragmentos</strong>: 1 pista no início, mais nas rodadas <strong>5, 10 e 15</strong>, e a regra completa na <strong>rodada 20</strong>.</li>
+      <li>Observe o <strong>volume</strong> e o <strong>histórico de preços</strong> de cada ação (toque no gráfico) para deduzir as regras antes dos outros. O volume de cada ação é a soma das negociações dos robôs nela naquela rodada — leia o painel dos robôs.</li>
+      <li><strong>Segredo</strong> (1 vez por partida): esconda uma ação por 2 rodadas. Preço, volume, variação e posição ficam ocultos, mas você pode negociá-la às cegas. Os robôs param de negociar essa ação por 2 rodadas e o volume dela cai. Não use na rodada 24: sem rodadas pela frente, ele não teria efeito.</li>
+      <li>Após a rodada 24, seu resultado depende só do seu patrimônio final (<strong>caixa + ações</strong>). Não há ranking contra os robôs: os patamares são <strong>R$ 1,5 mi</strong> (Bronze), <strong>R$ 3 mi</strong> (Ouro) e <strong>R$ 6 mi</strong> (Lenda); abaixo de R$ 1,5 mi é derrota. Dica: apostar tudo numa ação só no início raramente chega a Lenda — é preciso descobrir as regras e trocar de ação nas horas certas.</li>
+      <li>Diferente do programa de TV, aqui <strong>não há peças</strong>: não existe prévia da próxima revelação nem conversão de peça em dinheiro. O Segredo é a única mecânica extra, e serve para esconder a ação e afastar os robôs dela.</li>
     </ol>
     <button class="btn btn-gold" id="howtoOk" type="button">Entendi, vamos jogar</button>
   </div>
@@ -91,8 +92,6 @@
     <p class="end-tier" id="endTier">—</p>
     <p class="end-total" id="endTotal">—</p>
     <p id="endStats">—</p>
-    <h3>Ranking final</h3>
-    <ol class="ranking" id="endRanking"></ol>
     <h3>Patamares</h3>
     <ul class="tiers">
       <li>🥉 <strong>Bronze</strong> — R$ 1.500.000</li>

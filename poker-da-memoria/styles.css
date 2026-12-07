@@ -101,11 +101,12 @@ body {
 }
 .timer-bar #timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, var(--gold), #f5d76e); transition: width .3s linear; }
 .timer-bar #timer-text {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-weight: 900; font-size: 1.1rem; color: #10210f; text-shadow: 0 1px 0 rgba(255,255,255,.4);
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 1.1rem; color: #fff;
+  background: rgba(6, 20, 12, .72); border-radius: 999px; padding: 1px 14px;
 }
 .timer-bar.low #timer-fill { background: linear-gradient(90deg, var(--red), #ff7a7a); }
-.timer-bar.low #timer-text { color: #fff; text-shadow: none; }
 
 .section-title { margin: 0 0 10px; font-size: 1.05rem; }
 .community { display: flex; gap: 10px; justify-content: center; }
